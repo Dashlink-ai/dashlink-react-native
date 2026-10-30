@@ -15,6 +15,8 @@ export type PendingDynamicLink = {
 };
 
 type NativeSdk = {
+  configure(apiKey: string): Promise<void>;
+  setDynamicLinkHosts(hosts: string[]): Promise<void>;
   getDynamicLink(): Promise<PendingDynamicLink | null>;
   handleUniversalLink(url: string): Promise<PendingDynamicLink | null>;
 };
@@ -32,6 +34,16 @@ function requireNative(): NativeSdk {
 
 export const Dashlink = {
   sdkVersion: "1.0.0" as const,
+  configure(apiKey: string): Promise<void> {
+    return requireNative().configure(apiKey);
+  },
+  /**
+   * Hosts the SDK may treat as Dynamic Link domains. Required. An empty list
+   * lets any https URL with a back-half through.
+   */
+  setDynamicLinkHosts(hosts: string[]): Promise<void> {
+    return requireNative().setDynamicLinkHosts(hosts);
+  },
   getDynamicLink(): Promise<PendingDynamicLink | null> {
     return requireNative().getDynamicLink();
   },

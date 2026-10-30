@@ -7,6 +7,22 @@ final class DashlinkModule: NSObject {
 
     @objc static func requiresMainQueueSetup() -> Bool { true }
 
+    @objc(configure:resolver:rejecter:)
+    func configure(_ apiKey: String, resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
+        DynamicLinks.configure(apiKey: apiKey)
+        resolve(nil)
+    }
+
+    @objc(setDynamicLinkHosts:resolver:rejecter:)
+    func setDynamicLinkHosts(
+        _ hosts: [String],
+        resolve: RCTPromiseResolveBlock,
+        reject: RCTPromiseRejectBlock
+    ) {
+        DynamicLinks.shared.dynamicLinkHosts = Set(hosts.map { $0.lowercased() })
+        resolve(nil)
+    }
+
     @objc(getDynamicLink:rejecter:)
     func getDynamicLink(resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         DynamicLinks.shared.performDeferredCheckIfNeeded { link, error in

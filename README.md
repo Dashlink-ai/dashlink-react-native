@@ -5,14 +5,35 @@ React Native wrapper around the native Dashlink SDKs:
 - Android: [dashlink-android](https://github.com/dashlink/dashlink-android)
 - iOS: [dashlink-ios](https://github.com/dashlink/dashlink-ios)
 
-Routing still requires an `autoVerify` intent-filter / `applinks:` host in the native project. This package does not replace association.
+Routing still requires an `autoVerify` intent-filter / `applinks:` host in the native project. This package does not replace association. It is not an MMP: no SKAdNetwork, no in-app events, no link creation.
 
 ```ts
+import { Linking } from "react-native";
 import Dashlink from "@dashlink/react-native";
 
+await Dashlink.configure("dlk_sdk_…");
+await Dashlink.setDynamicLinkHosts(["yourbrand.dshl.in"]);
+
 const pending = await Dashlink.getDynamicLink();
-pending?.appUrl; // plus isDeferred, clickId, utm*
+pending?.appUrl;
+
+async function open(url: string | null) {
+  if (!url) return;
+  const live = await Dashlink.handleUniversalLink(url);
+  live?.appUrl;
+}
+Linking.getInitialURL().then(open);
+Linking.addEventListener("url", (event) => open(event.url));
 ```
+
+## Two calls
+
+| Call | What it does |
+|---|---|
+| `getDynamicLink()` | Startup. Android reads the current activity intent and, on first open, Play Install Referrer. iOS runs the pasteboard deferred check only. |
+| `handleUniversalLink(url)` | Live tap. Subscribe to React Native `Linking` and forward every URL. Required on iOS. On Android this resolves the URL you pass. |
+
+`setDynamicLinkHosts` is required the same way as the native SDKs. Call it after `configure`. An empty list lets any https URL with a back-half through. Android `configure` replaces the native singleton, so the wrapper reapplies the host list before each resolve.
 
 ## Install
 
@@ -25,12 +46,14 @@ Host app must also depend on the native SDKs:
 - Android: `implementation("ai.dashlink:dashlink-android:1.0.0")`
 - iOS: CocoaPods `pod 'Dashlink', '~> 1.0.0'` (the RN podspec already declares this)
 
-Register `DashlinkPackage` on Android if autolinking does not pick it up.
+Register `DashlinkPackage` on Android if autolinking does not pick it up. Rebuild the native app after installing.
 
-## Deferred
+## API key
 
-Call `getDynamicLink()` at startup. Native Android reads Play Install Referrer; native iOS reads the pasteboard (iOS 14 paste banner). See native deferred docs.
+Create a Dynamic Link API key (Settings → API Keys → Type Dynamic Link) and call `configure` before resolve. REST keys (`dlk_live_`) are rejected.
 
-## Tracking
+## Docs
 
-Same `click_id` join as native. Not an MMP / SKAN SDK.
+- [Getting started](docs/getting-started.md)
+- [Deferred deep linking](docs/deferred-deep-linking.md)
+- [Tracking](docs/tracking.md)
