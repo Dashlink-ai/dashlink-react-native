@@ -10,7 +10,7 @@ Call `configure`, then `setDynamicLinkHosts`, before any resolve. REST keys (`dl
 import Dashlink from "@dashlink/react-native";
 
 await Dashlink.configure("dlk_sdk_…");
-await Dashlink.setDynamicLinkHosts(["yourbrand.dshl.in"]);
+await Dashlink.setDynamicLinkHosts(["demo.dshl.in"]);
 ```
 
 `setDynamicLinkHosts` restricts which https URLs the native SDK treats as Dashlink short URLs. If you skip it, any https URL with a back-half is resolved. On Android the wrapper stores the list and reapplies it after `configure`, because native `configure` replaces the singleton.
@@ -32,8 +32,8 @@ Register `DashlinkPackage` if Android autolinking does not pick it up. Rebuild t
 
 Association stays in the native project. This package does not invent OS intercept.
 
-- Android: `autoVerify` intent-filter for `yourbrand.dshl.in` (`{subdomain}.dshl.in`), not only the marketing site.
-- iOS: Associated Domains `applinks:yourbrand.dshl.in`.
+- Android: `autoVerify` intent-filter for `demo.dshl.in` (`{subdomain}.dshl.in`), not only the marketing site.
+- iOS: Associated Domains `applinks:demo.dshl.in`.
 
 Reinstall after changing the filter or entitlement so verification runs again.
 
@@ -58,7 +58,7 @@ On Android, `getDynamicLink()` also reads the current activity intent, so a cold
 
 ## 5. Decide whether you need the SDK
 
-- **Routing only** (app already installed, host declared): the OS delivers `https://yourbrand.dshl.in/Ab12Cd`. You can parse it yourself or call JSON resolve.
+- **Routing only** (app already installed, host declared): the OS delivers `https://demo.dshl.in/Ab12Cd`. You can parse it yourself or call JSON resolve.
 - **Deferred + joinable tracking**: keep this package. Call `getDynamicLink()` once at startup. Android reads Play Install Referrer. iOS reads the pasteboard.
 
 Without the SDK, a fresh install opens on the home screen and the store tap cannot be joined to first open.

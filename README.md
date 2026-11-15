@@ -12,7 +12,7 @@ import { Linking } from "react-native";
 import Dashlink from "@dashlink/react-native";
 
 await Dashlink.configure("dlk_sdk_…");
-await Dashlink.setDynamicLinkHosts(["yourbrand.dshl.in"]);
+await Dashlink.setDynamicLinkHosts(["demo.dshl.in"]);
 
 const pending = await Dashlink.getDynamicLink();
 pending?.appUrl;
