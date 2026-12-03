@@ -26,7 +26,7 @@ const Native: NativeSdk | undefined = NativeModules.Dashlink;
 function requireNative(): NativeSdk {
   if (!Native) {
     throw new Error(
-      `Dashlink native module is not linked (${Platform.OS}). Rebuild the app after adding @dashlink/react-native.`
+      `Dashlink native module is not linked (${Platform.OS}). Rebuild the app after adding @dashlink-ai/react-native.`
     );
   }
   return Native;

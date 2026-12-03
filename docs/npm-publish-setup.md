@@ -1,17 +1,17 @@
-# npm publish setup (`@dashlink/react-native`)
+# npm publish setup (`@dashlink-ai/react-native`)
 
 One-time setup. Use a Dashlink engineering npm account (not a personal login) for org creation and tokens.
 
-## 1. Create the `@dashlink` scope
+## 1. Create the `@dashlink-ai` scope
 
 1. Sign in at [npmjs.com](https://www.npmjs.com/) with the org npm user.
-2. Create an organization named **`dashlink`** (npm scope `@dashlink`).
+2. Create an organization named **`dashlink`** (npm scope `@dashlink-ai`).
 3. Enable **two-factor authentication** for publish.
 
 ## 2. Automation token
 
 1. **Access Tokens → Generate New Token → Granular Access Token** (or **Automation** for classic tokens).
-2. Permissions: **read and write** for packages under `@dashlink/*`.
+2. Permissions: **read and write** for packages under `@dashlink-ai/*`.
 3. Copy the token once; store only in GitHub Secrets.
 
 ## 3. GitHub secret
@@ -35,7 +35,7 @@ git checkout 1.0.2
 npm publish --access public
 ```
 
-After `@dashlink/react-native` exists on npm, optional **Trusted publishing** (no long-lived token):
+After `@dashlink-ai/react-native` exists on npm, optional **Trusted publishing** (no long-lived token):
 
 1. npmjs.com → package **Settings → Trusted publishers → GitHub Actions**
 2. Organization: `Dashlink-ai`, repository: `dashlink-react-native`, workflow: `npm-publish.yml`
@@ -46,7 +46,7 @@ Tag pushes run [`.github/workflows/npm-publish.yml`](../.github/workflows/npm-pu
 Verify:
 
 ```bash
-npm view @dashlink/react-native version
+npm view @dashlink-ai/react-native version
 ```
 
 ## Attribution

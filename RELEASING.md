@@ -1,4 +1,4 @@
-# Releasing @dashlink/react-native
+# Releasing @dashlink-ai/react-native
 
 Checklist for maintainers. Use the **engineering-dashlink** Git identity on release commits.
 
@@ -47,6 +47,6 @@ Run that as **engineering-dashlink**.
 
 ## After publish
 
-- Confirm `npm view @dashlink/react-native version`.
+- Confirm `npm view @dashlink-ai/react-native version`.
 - Mintlify [React Native guide](https://docs.dashlink.ai/guides/app-dynamic-links/react-native) install pin matches README.
 - Scan GitHub Actions; delete any workflow runs whose actor is not **engineering-dashlink**.

@@ -1,4 +1,4 @@
-# @dashlink/react-native
+# @dashlink-ai/react-native
 
 React Native wrapper around the native Dashlink SDKs:
 
@@ -9,7 +9,7 @@ Routing still requires an `autoVerify` intent-filter / `applinks:` host in the n
 
 ```ts
 import { Linking } from "react-native";
-import Dashlink from "@dashlink/react-native";
+import Dashlink from "@dashlink-ai/react-native";
 
 await Dashlink.configure("dlk_sdk_…");
 await Dashlink.setDynamicLinkHosts(["demo.dshl.in"]);
@@ -38,7 +38,7 @@ Linking.addEventListener("url", (event) => open(event.url));
 ## Install
 
 ```bash
-npm install @dashlink/react-native@1.0.2
+npm install @dashlink-ai/react-native@1.0.2
 ```
 
 Host app must also depend on the native SDKs:

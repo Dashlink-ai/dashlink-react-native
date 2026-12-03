@@ -7,7 +7,7 @@ In Dashlink: Settings → API Keys → Type **Dynamic Link**. Copy the `dlk_sdk_
 Call `configure`, then `setDynamicLinkHosts`, before any resolve. REST keys (`dlk_live_`) are rejected.
 
 ```ts
-import Dashlink from "@dashlink/react-native";
+import Dashlink from "@dashlink-ai/react-native";
 
 await Dashlink.configure("dlk_sdk_…");
 await Dashlink.setDynamicLinkHosts(["demo.dshl.in"]);
@@ -18,7 +18,7 @@ await Dashlink.setDynamicLinkHosts(["demo.dshl.in"]);
 ## 2. Add the package
 
 ```bash
-npm install @dashlink/react-native@1.0.2
+npm install @dashlink-ai/react-native@1.0.2
 ```
 
 The host app also depends on the native SDKs:

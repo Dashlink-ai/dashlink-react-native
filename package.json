@@ -1,5 +1,5 @@
 {
-  "name": "@dashlink/react-native",
+  "name": "@dashlink-ai/react-native",
   "version": "1.0.2",
   "description": "React Native wrapper around the Dashlink Android and iOS SDKs for App Dynamic Links.",
   "main": "src/index.ts",
