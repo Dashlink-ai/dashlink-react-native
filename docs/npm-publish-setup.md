@@ -26,7 +26,22 @@ Org-level secret `NPM_TOKEN` also works if all SDK repos share one token.
 
 ## 4. First publish
 
-Pushes of semver tags trigger [`.github/workflows/npm-publish.yml`](../.github/workflows/npm-publish.yml). The workflow runs `npm publish` with `publishConfig.access: public`.
+The **first** version must be published while logged into npm as an org member (token or browser), unless you pre-register **Trusted publishing** after the package exists:
+
+```bash
+npm login   # engineering npm user, not a personal GitHub-linked login
+cd path/to/dashlink-react-native
+git checkout 1.0.2
+npm publish --access public
+```
+
+After `@dashlink/react-native` exists on npm, optional **Trusted publishing** (no long-lived token):
+
+1. npmjs.com → package **Settings → Trusted publishers → GitHub Actions**
+2. Organization: `Dashlink-ai`, repository: `dashlink-react-native`, workflow: `npm-publish.yml`
+3. Workflow already sets `id-token: write` and Node **24** for OIDC.
+
+Tag pushes run [`.github/workflows/npm-publish.yml`](../.github/workflows/npm-publish.yml) with `NPM_TOKEN` **or** OIDC once trusted publishing is configured.
 
 Verify:
 
