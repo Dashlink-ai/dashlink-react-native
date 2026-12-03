@@ -5,7 +5,7 @@ One-time setup. Use a Dashlink engineering npm account (not a personal login) fo
 ## 1. Create the `@dashlink-ai` scope
 
 1. Sign in at [npmjs.com](https://www.npmjs.com/) with the org npm user.
-2. Create an organization named **`dashlink`** (npm scope `@dashlink-ai`).
+2. Create an organization named **`dashlink-ai`** (npm scope `@dashlink-ai`).
 3. Enable **two-factor authentication** for publish.
 
 ## 2. Automation token
