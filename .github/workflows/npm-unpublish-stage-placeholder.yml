@@ -12,10 +12,8 @@ jobs:
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
-      - name: Remove npm 0.0.0-stage placeholder
+      - name: Deprecate npm 0.0.0-stage placeholder
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          set -euo pipefail
-          npm unpublish @dashlink-ai/react-native@0.0.0-stage --force
-          echo "Removed 0.0.0-stage"
+          npm deprecate @dashlink-ai/react-native@0.0.0-stage "Not for use. Install @dashlink-ai/react-native@1.0.2 or later."
