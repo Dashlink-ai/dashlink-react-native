@@ -33,7 +33,7 @@ function requireNative(): NativeSdk {
 }
 
 export const Dashlink = {
-  sdkVersion: "1.0.0" as const,
+  sdkVersion: "1.0.2" as const,
   configure(apiKey: string): Promise<void> {
     return requireNative().configure(apiKey);
   },

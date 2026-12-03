@@ -1,0 +1,15 @@
+---
+description: No personal GitHub attribution on this public SDK repo
+alwaysApply: true
+---
+
+# Attribution
+
+This repo is public under **`Dashlink-ai`**. Use only **`engineering-dashlink`** for commits, pushes, tags, and `gh workflow run`. See root **`RELEASING.md`** (GitHub account section).
+
+Personal GitHub identity is not allowed here. Exceptions: **`Dashlink-Website`** and **`dashlink-fe-app`** only.
+
+```bash
+gh auth switch -h github.com -u engineering-dashlink
+gh auth setup-git -h github.com
+```

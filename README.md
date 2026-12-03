@@ -2,8 +2,8 @@
 
 React Native wrapper around the native Dashlink SDKs:
 
-- Android: [dashlink-android](https://github.com/dashlink/dashlink-android)
-- iOS: [dashlink-ios](https://github.com/dashlink/dashlink-ios)
+- Android: [dashlink-android](https://github.com/Dashlink-ai/dashlink-android)
+- iOS: [dashlink-ios](https://github.com/Dashlink-ai/dashlink-ios)
 
 Routing still requires an `autoVerify` intent-filter / `applinks:` host in the native project. This package does not replace association. It is not an MMP: no SKAdNetwork, no in-app events, no link creation.
 
@@ -38,13 +38,13 @@ Linking.addEventListener("url", (event) => open(event.url));
 ## Install
 
 ```bash
-npm install @dashlink/react-native
+npm install @dashlink/react-native@1.0.2
 ```
 
 Host app must also depend on the native SDKs:
 
-- Android: `implementation("ai.dashlink:dashlink-android:1.0.0")`
-- iOS: CocoaPods `pod 'Dashlink', '~> 1.0.0'` (the RN podspec already declares this)
+- Android: Maven `implementation("ai.dashlink:dashlink-android:1.0.2")`, or JitPack `com.github.Dashlink-ai:dashlink-android:1.0.2` (add `jitpack.io`)
+- iOS: SPM or `pod 'Dashlink', :git => 'https://github.com/Dashlink-ai/dashlink-ios.git', :tag => '1.0.2'` (see [dashlink-ios](https://github.com/Dashlink-ai/dashlink-ios))
 
 Register `DashlinkPackage` on Android if autolinking does not pick it up. Rebuild the native app after installing.
 
