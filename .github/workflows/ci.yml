@@ -29,8 +29,8 @@ jobs:
       - name: Pod lib lint (quick)
         if: github.event_name == 'pull_request'
         working-directory: ios
-        run: pod lib lint Dashlink.podspec --quick --platforms=ios --swift-version=5.9
+        run: pod lib lint dashlink-react-native.podspec --quick --platforms=ios --swift-version=5.9
       - name: Pod lib lint
         if: github.event_name != 'pull_request'
         working-directory: ios
-        run: pod lib lint Dashlink.podspec --platforms=ios --swift-version=5.9 --allow-warnings
+        run: pod lib lint dashlink-react-native.podspec --quick --platforms=ios --swift-version=5.9

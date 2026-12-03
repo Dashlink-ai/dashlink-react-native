@@ -15,7 +15,7 @@ Then push tags and any manual workflow dispatch from that session. Personal acco
 
 ## Before every release
 
-1. Bump `version` in [`package.json`](package.json), `sdkVersion` in [`src/index.ts`](src/index.ts), and [`ios/Dashlink.podspec`](ios/Dashlink.podspec).
+1. Bump `version` in [`package.json`](package.json), `sdkVersion` in [`src/index.ts`](src/index.ts), and [`ios/dashlink-react-native.podspec`](ios/dashlink-react-native.podspec).
 2. Update native install pins in README and [`docs/getting-started.md`](docs/getting-started.md).
 3. Add a section to [`CHANGELOG.md`](CHANGELOG.md).
 4. Ensure **CI** passes on `main` (typecheck, `npm pack`, iOS pod lint).
