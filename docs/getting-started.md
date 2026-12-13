@@ -18,7 +18,7 @@ await Dashlink.setDynamicLinkHosts(["demo.dshl.in"]);
 ## 2. Add the package
 
 ```bash
-npm install @dashlink-ai/react-native@1.0.2
+npm install @dashlink-ai/react-native@1.0.3
 ```
 
 The host app also depends on the native SDKs:
