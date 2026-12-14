@@ -65,6 +65,7 @@ Call `Dashlink.getDynamicLink()` once at startup, after `configure` and `setDyna
 
 - Android: reads Play Install Referrer on first open. If the launch intent is already a Dynamic Link, that wins.
 - iOS: reads the pasteboard once and may show the system paste prompt. A live Universal Link is not handled here; forward it with `Dashlink.handleUniversalLink(url)` from React Native `Linking`.
+- A failed resolve rejects the promise; it does not resolve to `null`. Wrap the call in `try/catch`. `null` means the resolve worked and found no link.
 
 The result is a `PendingDynamicLink` with `appUrl`, `destinationUrl`, `fallbackUrl`, `clickId`, `isDeferred`, `matchType`, `outcome`, `utmSource`, `utmMedium`, `utmCampaign` and `shortUrl`. Matching is deterministic; there is no fingerprinting. Without the SDK, a fresh install opens the app home screen.
 
