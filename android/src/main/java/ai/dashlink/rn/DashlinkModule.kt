@@ -38,7 +38,7 @@ class DashlinkModule(private val ctx: ReactApplicationContext) :
 
     @ReactMethod
     fun getDynamicLink(promise: Promise) {
-        val activity = currentActivity
+        val activity = ctx.currentActivity
         if (activity == null) {
             promise.reject("no_activity", "Dashlink requires an Activity")
             return
