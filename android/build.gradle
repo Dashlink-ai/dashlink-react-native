@@ -1,9 +1,13 @@
 apply plugin: "com.android.library"
 apply plugin: "org.jetbrains.kotlin.android"
 
+def safeExtGet(prop, fallback) {
+    rootProject.ext.has(prop) ? rootProject.ext.get(prop) : fallback
+}
+
 android {
     namespace "ai.dashlink.rn"
-    compileSdkVersion 34
+    compileSdkVersion safeExtGet("compileSdkVersion", 34)
     defaultConfig {
         minSdkVersion 21
     }
