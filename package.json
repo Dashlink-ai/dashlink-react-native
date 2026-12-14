@@ -17,6 +17,7 @@
     "src",
     "android",
     "ios",
+    "dashlink-react-native.podspec",
     "react-native.config.js",
     "README.md",
     "LICENSE",
