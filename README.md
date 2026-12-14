@@ -44,7 +44,7 @@ npm install @dashlink-ai/react-native@1.0.3
 Host app must also depend on the native SDKs:
 
 - Android: Maven `implementation("ai.dashlink:dashlink-android:1.0.2")`, or JitPack `com.github.Dashlink-ai:dashlink-android:1.0.2` (add `jitpack.io`)
-- iOS: SPM or `pod 'Dashlink', :git => 'https://github.com/Dashlink-ai/dashlink-ios.git', :tag => '1.0.2'` (see [dashlink-ios](https://github.com/Dashlink-ai/dashlink-ios))
+- iOS: CocoaPods Trunk no longer accepts new pods, so add `pod 'Dashlink', :git => 'https://github.com/Dashlink-ai/dashlink-ios.git', :tag => '1.0.2'` to your app's `ios/Podfile` (inside your app target) and run `pod install` (see [dashlink-ios](https://github.com/Dashlink-ai/dashlink-ios)). The package podspec depends on `Dashlink ~> 1.0.2`, which this line satisfies.
 
 Register `DashlinkPackage` on Android if autolinking does not pick it up. Rebuild the native app after installing.
 
