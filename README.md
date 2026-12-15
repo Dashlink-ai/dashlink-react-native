@@ -48,6 +48,8 @@ Host app must also depend on the native SDKs:
 
 Register `DashlinkPackage` on Android if autolinking does not pick it up. Rebuild the native app after installing.
 
+Not supported in Expo Go; use an Expo development build or prebuild.
+
 ## API key
 
 Create a Dynamic Link API key (Settings → API Keys → Type Dynamic Link) and call `configure` before resolve. REST keys (`dlk_live_`) are rejected.
