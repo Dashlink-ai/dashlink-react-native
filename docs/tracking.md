@@ -6,7 +6,7 @@ The store 302 is the **click**. SDK JSON resolve is an **outcome on that click**
 |---|---|---|
 | `store_redirect` | Browser path, app missing | Edge mints `click_id` |
 | `deferred_open` | First open, referrer or pasteboard recovered | Same `click_id` |
-| `deferred_miss` | First open, nothing recoverable | First-open only |
+| `deferred_miss` | First open, no Dashlink URL in the referrer or on the pasteboard | One native miss report per install; no `click_id`, so no join |
 | `app_open` | Installed tap, JSON resolve | New `click_id` |
 
 `PendingDynamicLink` fields: `appUrl`, `destinationUrl`, `fallbackUrl`, `clickId`, `isDeferred`, `matchType`, `outcome`, `utmSource`, `utmMedium`, `utmCampaign`, `shortUrl`.

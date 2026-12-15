@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.0.4
+
+- Pin native Dashlink Android **1.0.3** and Dashlink iOS **1.0.3** (podspec `Dashlink ~> 1.0.3`): first-open `deferred_miss` reporting on both platforms, and the iOS deferred check now keeps the pasteboard link until the resolve succeeds (retryable failures retry on the next launch, up to 3 attempts or 72 hours). No JS API change; `getDynamicLink()` still returns `null` on a miss.
+
 ## 1.0.3
 
 - Docs and metadata patch: GitHub description, npm description and keywords.

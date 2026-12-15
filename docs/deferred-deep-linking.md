@@ -20,7 +20,9 @@ If the current activity intent is already a Dashlink URL (installed tap), that w
 
 ## Misses
 
-An empty referrer, an empty pasteboard, or a URL that is not this app's Dynamic Link host is a miss. The native SDK still marks deferred consumed. There is no second chance on the next launch.
+An empty or missing Install Referrer (or one with no Dashlink short URL), an empty pasteboard, denied paste, or a URL that is not this app's Dynamic Link host is a miss. The native SDK marks deferred consumed, `getDynamicLink()` returns `null`, and the native SDK sends exactly one `deferred_miss` report per install (`POST https://{first Dynamic Link host, else dshl.in}/_dl/deferred-miss` with `reason=no_referrer` on Android or `reason=pasteboard_empty` on iOS, `X-API-Key`, no body, no `click_id`, no device identifiers). It is never sent on a later launch, when the app was opened by a link, or after a successful recovery.
+
+On iOS a Dashlink URL whose resolve fails with a retryable error (408, 429, 5xx, timeout or network) is not a miss: `getDynamicLink()` rejects, and the next launch retries with the saved URL, up to 3 attempts or 72 hours.
 
 A miss is expected when the user installed from store search rather than the Dynamic Link.
 
