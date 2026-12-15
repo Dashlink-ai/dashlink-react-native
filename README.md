@@ -17,7 +17,7 @@ await Dashlink.setDynamicLinkHosts(["demo.dshl.in"]);
 const pending = await Dashlink.getDynamicLink();
 pending?.appUrl;
 
-async function open(url: string | null) {
+async function open(url?: string | null) {
   if (!url) return;
   const live = await Dashlink.handleUniversalLink(url);
   live?.appUrl;

@@ -44,7 +44,7 @@ Subscribe to React Native `Linking` and forward every URL into `handleUniversalL
 ```ts
 import { Linking } from "react-native";
 
-async function open(url: string | null) {
+async function open(url?: string | null) {
   if (!url) return;
   const pending = await Dashlink.handleUniversalLink(url);
   pending?.appUrl; // route
