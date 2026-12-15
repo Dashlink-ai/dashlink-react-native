@@ -56,6 +56,8 @@ Linking.addEventListener("url", (event) => open(event.url));
 
 On Android, `getDynamicLink()` also reads the current activity intent, so a cold start from an App Link is covered there. On iOS, `getDynamicLink()` is only the pasteboard check. A live Universal Link must go through `handleUniversalLink`.
 
+**Order matters on iOS:** call `handleUniversalLink` with the launch URL (if there is one) before `getDynamicLink()`. On iOS `getDynamicLink()` runs the deferred check, and if it runs first the SDK can't tell that the launch came from a link and may report it as a `deferred_miss`.
+
 ## 5. Decide whether you need the SDK
 
 - **Routing only** (app already installed, host declared): the OS delivers `https://demo.dshl.in/Ab12Cd`. You can parse it yourself or call JSON resolve.

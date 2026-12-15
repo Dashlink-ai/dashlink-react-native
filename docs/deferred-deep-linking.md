@@ -18,6 +18,8 @@ If the current activity intent is already a Dashlink URL (installed tap), that w
 
 `getDynamicLink()` calls `performDeferredCheckIfNeeded` only. It reads the pasteboard once, may show the system paste banner, and JSON-resolves with `match=pasteboard` and `sdk=ios`. A live Universal Link is not inside that call. Forward it with `handleUniversalLink`.
 
+**Order matters on iOS:** call `handleUniversalLink` with the launch URL (if there is one) before `getDynamicLink()`. On iOS `getDynamicLink()` runs the deferred check, and if it runs first the SDK can't tell that the launch came from a link and may report it as a `deferred_miss`.
+
 ## Misses
 
 An empty or missing Install Referrer (or one with no Dashlink short URL), an empty pasteboard, denied paste, or a URL that is not this app's Dynamic Link host is a miss. The native SDK marks deferred consumed, `getDynamicLink()` returns `null`, and the native SDK sends exactly one `deferred_miss` report per install (`POST https://{first Dynamic Link host, else dshl.in}/_dl/deferred-miss` with `reason=no_referrer` on Android or `reason=pasteboard_empty` on iOS, `X-API-Key`, no body, no `click_id`, no device identifiers). It is never sent on a later launch, when the app was opened by a link, or after a successful recovery.
