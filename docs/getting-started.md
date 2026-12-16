@@ -18,13 +18,13 @@ await Dashlink.setDynamicLinkHosts(["demo.dshl.in"]);
 ## 2. Add the package
 
 ```bash
-npm install @dashlink-ai/react-native@1.0.3
+npm install @dashlink-ai/react-native@1.0.4
 ```
 
 The host app also depends on the native SDKs:
 
-- Android: `implementation("ai.dashlink:dashlink-android:1.0.2")` (Maven Central) or JitPack `com.github.Dashlink-ai:dashlink-android:1.0.2`
-- iOS: add `pod 'Dashlink', :git => 'https://github.com/Dashlink-ai/dashlink-ios.git', :tag => '1.0.2'` to your app's `ios/Podfile` (inside your app target) and run `pod install`. CocoaPods Trunk no longer accepts new pods.
+- Android: `implementation("ai.dashlink:dashlink-android:1.0.3")` (Maven Central) or JitPack `com.github.Dashlink-ai:dashlink-android:1.0.3`
+- iOS: add `pod 'Dashlink', :git => 'https://github.com/Dashlink-ai/dashlink-ios.git', :tag => '1.0.3'` to your app's `ios/Podfile` (inside your app target) and run `pod install`. CocoaPods Trunk no longer accepts new pods.
 
 Register `DashlinkPackage` if Android autolinking does not pick it up. Rebuild the native app.
 
@@ -55,6 +55,8 @@ Linking.addEventListener("url", (event) => open(event.url));
 ```
 
 On Android, `getDynamicLink()` also reads the current activity intent, so a cold start from an App Link is covered there. On iOS, `getDynamicLink()` is only the pasteboard check. A live Universal Link must go through `handleUniversalLink`.
+
+**Order matters on iOS:** call `handleUniversalLink` with the launch URL (if there is one) before `getDynamicLink()`. On iOS `getDynamicLink()` runs the deferred check, and if it runs first the SDK can't tell that the launch came from a link and may report it as a `deferred_miss`.
 
 ## 5. Decide whether you need the SDK
 

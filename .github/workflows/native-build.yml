@@ -11,8 +11,8 @@ concurrency:
 
 env:
   RN_VERSION: "0.89.0"
-  DASHLINK_IOS_TAG: "1.0.2"
-  DASHLINK_ANDROID_VERSION: "1.0.2"
+  DASHLINK_IOS_TAG: "1.0.3"
+  DASHLINK_ANDROID_VERSION: "1.0.3"
 
 jobs:
   pack:
