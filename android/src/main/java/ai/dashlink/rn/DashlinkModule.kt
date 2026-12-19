@@ -26,9 +26,6 @@ class DashlinkModule(private val ctx: ReactApplicationContext) :
 
     private companion object {
         const val ACTIVITY_WAIT_MS = 10_000L
-        // Native Dashlink Android prefs (see dashlink-android Dashlink.kt).
-        const val NATIVE_PREFS = "ai.dashlink.sdk"
-        const val KEY_PROB_MATCH_ENABLED = "prob_match_enabled"
     }
 
     override fun getName(): String = "Dashlink"
@@ -169,9 +166,8 @@ class DashlinkModule(private val ctx: ReactApplicationContext) :
             val value = if (sdk != null) {
                 NativePhase1.instanceMethod("isProbabilisticMatchingEnabled")?.invoke(sdk) as? Boolean
             } else {
-                // Before configure(): the native (context, enabled) setter persists to the SDK prefs.
-                ctx.getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE)
-                    .getBoolean(KEY_PROB_MATCH_ENABLED, true)
+                // Before configure() there is no native instance to ask; native Android default is on.
+                true
             }
             promise.resolve(value ?: true)
         } catch (e: Exception) {
