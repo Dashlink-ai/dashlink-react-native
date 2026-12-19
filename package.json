@@ -39,6 +39,8 @@
     "typescript": "~5.6.3"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:test": "tsc -p tsconfig.test.json && node -e \"require('fs').writeFileSync('test/.build/package.json','{\\\"type\\\":\\\"module\\\"}')\"",
+    "test": "npm run build:test && node --test test/phase1.test.mjs"
   }
 }

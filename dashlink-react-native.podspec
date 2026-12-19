@@ -10,5 +10,5 @@ Pod::Spec.new do |s|
   s.swift_version = "5.9"
   s.source_files = "ios/DashlinkModule.swift", "ios/DashlinkModule.m"
   s.dependency "React-Core"
-  s.dependency "Dashlink", "~> 1.0.3"
+  s.dependency "Dashlink", "~> 1.1.0"
 end
