@@ -413,6 +413,8 @@ export const Dashlink = {
    * Turn SDK diagnostic logging on or off. Off (`"none"`) by default.
    * `enableLogging()` or `enableLogging("debug")` enables DEBUG; `enableLogging(false)`
    * or `enableLogging("none")` turns it off. Also accepts `true` (DEBUG).
+   * Rejects with `native_version_too_old` when the native bridge lacks G3, or when the
+   * native Dashlink SDK behind the bridge is older than 1.1.0 (AC-X-1).
    * Lines are written to the Metro console and, through the native bridge, to
    * Logcat / os_log with tag `Dashlink`. API keys are always masked.
    */
@@ -423,7 +425,6 @@ export const Dashlink = {
     } catch (e) {
       return Promise.reject(e);
     }
-    logLevel = next;
     let native: NativeSdk;
     try {
       native = requireNative();
@@ -431,14 +432,17 @@ export const Dashlink = {
       return Promise.reject(e);
     }
     if (typeof native.enableLogging !== "function") {
-      // Older bridge without G3: JS-side logging still works.
-      return Promise.resolve();
+      // Older bridge without the G3 logging hook: same code as validateIntegration (AC-X-1).
+      // The level is left unchanged.
+      return Promise.reject(nativeVersionTooOld("enableLogging"));
     }
-    try {
-      return Promise.resolve(native.enableLogging(next)).then(() => undefined);
-    } catch (e) {
-      return Promise.reject(e);
-    }
+    const enable = native.enableLogging;
+    return (async () => {
+      // The bridge may reject with native_version_too_old when the native SDK behind it
+      // is too old. Only change the level once the bridge accepted the call.
+      await enable(next);
+      logLevel = next;
+    })();
   },
 
   /**

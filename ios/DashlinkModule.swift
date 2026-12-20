@@ -117,16 +117,53 @@ final class DashlinkModule: NSObject {
         resolve: RCTPromiseResolveBlock,
         reject: RCTPromiseRejectBlock
     ) {
+        guard Self.nativeSupportsDiagnostics else {
+            reject("native_version_too_old", Self.nativeTooOldMessage("enableLogging"), nil)
+            return
+        }
         BridgeLogger.level = BridgeLogger.Level(name: level)
         resolve(nil)
     }
 
     @objc(validateIntegration:rejecter:)
     func validateIntegration(resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        guard Self.nativeSupportsDiagnostics else {
+            reject("native_version_too_old", Self.nativeTooOldMessage("validateIntegration"), nil)
+            return
+        }
         let hosts = bridgeHosts.isEmpty ? Array(DynamicLinks.shared.dynamicLinkHosts) : bridgeHosts
         RNIntegrationValidator().validate(rawAPIKey: configuredRawAPIKey(), hosts: hosts) { report in
             resolve(report)
         }
+    }
+
+    // MARK: - AC-X-1 native version guard
+
+    /// G3 diagnostics need native Dashlink iOS 1.1.0 or newer. The pod is linked at build
+    /// time, so this reads the native SDK's own version constant at runtime.
+    private static var nativeSupportsDiagnostics: Bool {
+        versionAtLeast(DynamicLinks.sdkVersion, "1.1.0")
+    }
+
+    private static func nativeTooOldMessage(_ method: String) -> String {
+        "Dashlink.\(method)() requires the native Dashlink iOS SDK 1.1.0 or newer"
+    }
+
+    /// Numeric compare of dotted versions ("1.1" == "1.1.0"); unparsable versions count as too old.
+    static func versionAtLeast(_ version: String, _ minimum: String) -> Bool {
+        func parts(_ v: String) -> [Int]? {
+            let core = v.trimmingCharacters(in: .whitespacesAndNewlines)
+                .split(separator: "-", maxSplits: 1).first.map(String.init) ?? ""
+            let nums = core.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
+            guard !nums.isEmpty, nums.allSatisfy({ $0 != nil }) else { return nil }
+            return nums.map { $0! }
+        }
+        guard var a = parts(version), let b = parts(minimum) else { return false }
+        while a.count < b.count { a.append(0) }
+        var bb = b
+        while bb.count < a.count { bb.append(0) }
+        for i in 0..<a.count where a[i] != bb[i] { return a[i] > bb[i] }
+        return true
     }
 
     /// Raw configured key: the key passed to configure() in this process, else the key the

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- G3 diagnostics: `enableLogging()` and `validateIntegration()` reject with `native_version_too_old` when the native bridge lacks G3 or the native Dashlink SDK is older than 1.1.0 (AC-X-1). `enableLogging()` previously succeeded on an older bridge.
+
 ## 1.1.0
 
 - Phase 1 G1/G2 parity: `PendingDynamicLink` adds `deepLinkValue`, `params` (custom key/value data, default `{}`), `utmTerm`, `utmContent`, `utmId`, `isFirstOpen` and `matchConfidence`. Older native payloads are normalized to these defaults.

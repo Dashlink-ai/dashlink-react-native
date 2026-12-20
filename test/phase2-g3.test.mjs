@@ -145,10 +145,24 @@ test("enableLogging accepts levels and booleans, rejects unknown levels, forward
   await resetLogging();
 });
 
-test("enableLogging still works on an older bridge without the G3 method", async () => {
+test("AC-X-1: enableLogging on an older bridge without the G3 method rejects with native_version_too_old", async () => {
   resetNative({});
-  await Dashlink.enableLogging("debug");
-  await Dashlink.enableLogging("none");
+  await assert.rejects(Dashlink.enableLogging("debug"), (e) => e.code === "native_version_too_old");
+  await assert.rejects(Dashlink.enableLogging(false), (e) => e.code === "native_version_too_old");
+});
+
+test("AC-X-1: validateIntegration on a bridge without G3 rejects with native_version_too_old even when logging hook exists", async () => {
+  resetNative({ enableLogging: async () => null });
+  await assert.rejects(Dashlink.validateIntegration(), (e) => e.code === "native_version_too_old");
+});
+
+test("AC-X-1: native native_version_too_old rejection from enableLogging propagates", async () => {
+  resetNative({
+    enableLogging: async () => {
+      throw Object.assign(new Error("native Dashlink SDK too old"), { code: "native_version_too_old" });
+    },
+  });
+  await assert.rejects(Dashlink.enableLogging("debug"), (e) => e.code === "native_version_too_old");
 });
 
 test("maskApiKey and sanitizeUrl", () => {

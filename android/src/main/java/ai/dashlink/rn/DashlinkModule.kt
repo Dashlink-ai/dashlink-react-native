@@ -206,12 +206,20 @@ class DashlinkModule(private val ctx: ReactApplicationContext) :
 
     @ReactMethod
     fun enableLogging(level: String?, promise: Promise) {
+        if (!nativeSupportsDiagnostics()) {
+            promise.rejectNativeTooOld("enableLogging")
+            return
+        }
         BridgeLogger.updateLevel(level)
         promise.resolve(null)
     }
 
     @ReactMethod
     fun validateIntegration(promise: Promise) {
+        if (!nativeSupportsDiagnostics()) {
+            promise.rejectNativeTooOld("validateIntegration")
+            return
+        }
         validateExecutor.execute {
             try {
                 val key = configuredApiKey()
@@ -249,6 +257,16 @@ class DashlinkModule(private val ctx: ReactApplicationContext) :
                 promise.reject("validate", e.message)
             }
         }
+    }
+
+    /**
+     * AC-X-1: G3 diagnostics need a native SDK with the Phase 1 (1.1.0) API. A native SDK
+     * older than 1.1.0 (or one that cannot be inspected) is rejected with native_version_too_old.
+     */
+    private fun nativeSupportsDiagnostics(): Boolean = try {
+        NativePhase1.supported
+    } catch (_: Throwable) {
+        false
     }
 
     /**
