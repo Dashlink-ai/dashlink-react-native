@@ -137,6 +137,56 @@ final class DashlinkModule: NSObject {
         }
     }
 
+    // MARK: - Phase 2 (G4) in-app link creation
+    //
+    // Delegates to the native Dashlink iOS G4 API when the linked pod provides it
+    // (runtime symbol lookup, see DashlinkCreateLinkBridge.swift). Against the pinned
+    // Dashlink ~> 1.1.0 pod the symbols are absent and both methods reject with
+    // `native_version_too_old` (AC-X-1). Error details (statusCode, serverCode,
+    // retryAfterSeconds) are carried in the NSError userInfo, which RN exposes as
+    // `error.userInfo`.
+
+    private static func rejectG4(_ reject: RCTPromiseRejectBlock, _ r: DashlinkCreateLinkBridge.Rejection) {
+        let error = NSError(domain: "ai.dashlink.rn", code: 0, userInfo: r.userInfo)
+        reject(r.code, r.message, error)
+    }
+
+    @objc(createLink:resolver:rejecter:)
+    func createLink(
+        _ options: NSDictionary?,
+        resolve: @escaping RCTPromiseResolveBlock,
+        reject: @escaping RCTPromiseRejectBlock
+    ) {
+        guard DashlinkCreateLinkBridge.isAvailable else {
+            Self.rejectG4(reject, DashlinkCreateLinkBridge.tooOld("createLink"))
+            return
+        }
+        let dict = (options as? [String: Any]) ?? [:]
+        BridgeLogger.debug("createLink start")
+        DashlinkCreateLinkBridge.createLink(dict) { link, rejection in
+            if let rejection {
+                BridgeLogger.error("createLink finish: error=\(rejection.code)")
+                Self.rejectG4(reject, rejection)
+                return
+            }
+            BridgeLogger.info("createLink finish: reused=\((link?["reused"] as? Bool) ?? false)")
+            resolve(link)
+        }
+    }
+
+    @objc(setApiBaseUrl:resolver:rejecter:)
+    func setApiBaseUrl(
+        _ url: String?,
+        resolve: RCTPromiseResolveBlock,
+        reject: RCTPromiseRejectBlock
+    ) {
+        if let rejection = DashlinkCreateLinkBridge.setApiBaseUrl(URL(string: url ?? "") ?? URL(fileURLWithPath: "/")) {
+            Self.rejectG4(reject, rejection)
+            return
+        }
+        resolve(nil)
+    }
+
     // MARK: - AC-X-1 native version guard
 
     /// G3 diagnostics need native Dashlink iOS 1.1.0 or newer. The pod is linked at build
