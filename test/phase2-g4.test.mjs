@@ -259,3 +259,52 @@ test("B1 Android bridge: omitted/blank destinationUrl is passed as \"\" (Android
   assert.match(kt, /map\?\.stringOrNull\("destinationUrl"\) \?: "",/);
   assert.doesNotMatch(kt, /invalid\.invalid/);
 });
+
+// QA BUG-P2SDK-RN-1 / RN-2: createLink and setApiBaseUrl must be declared on the Dashlink object
+// literal (not attached with Object.assign) so the default and named exports carry their types,
+// and CreateLinkOptions.destinationUrl must be optional.
+const mod = await import("../test/.build/index.js");
+
+test("RN-1: default export exposes createLink and setApiBaseUrl, declared on the Dashlink literal", () => {
+  assert.equal(mod.default, mod.Dashlink);
+  assert.equal(typeof mod.default.createLink, "function");
+  assert.equal(typeof mod.default.setApiBaseUrl, "function");
+  assert.equal(mod.default.createLink, Dashlink.createLink);
+  assert.equal(mod.default.setApiBaseUrl, Dashlink.setApiBaseUrl);
+  const src = repoFile("src/index.ts");
+  assert.doesNotMatch(src, /Object\.assign\(\s*Dashlink\b/);
+  const literal = src.slice(src.indexOf("export const Dashlink = {"));
+  assert.match(literal, /\n  createLink\(options: CreateLinkOptions\): Promise<CreatedLink> \{/);
+  assert.match(literal, /\n  setApiBaseUrl\(url: string\): Promise<void> \{/);
+});
+
+test("RN-1: default export createLink/setApiBaseUrl call through to the native bridge", async () => {
+  let seen;
+  let base;
+  resetNative({
+    createLink: async (o) => { seen = o; return created; },
+    setApiBaseUrl: async (u) => { base = u; },
+  });
+  await mod.default.setApiBaseUrl("https://stagingapi.dashlink.ai");
+  assert.equal(base, "https://stagingapi.dashlink.ai");
+  const link = await mod.default.createLink({ destinationUrl: "https://example.com", templateId: "dlt_123" });
+  assert.deepEqual(link, created);
+  assert.deepEqual(seen, { destinationUrl: "https://example.com", templateId: "dlt_123" });
+});
+
+test("RN-2: CreateLinkOptions.destinationUrl is optional", () => {
+  const src = repoFile("src/index.ts");
+  const block = src.slice(src.indexOf("export type CreateLinkOptions = {"), src.indexOf("};", src.indexOf("export type CreateLinkOptions = {")));
+  assert.match(block, /\n  destinationUrl\?: string;\n/);
+  assert.doesNotMatch(block, /\n  destinationUrl: string;\n/);
+});
+
+test("RN-2: omitted destinationUrl behaves like blank (forwarded as \"\") via the default export", async () => {
+  for (const opts of [{ templateId: "dlt_123" }, { destinationUrl: undefined, templateId: "dlt_123" }, { destinationUrl: "", templateId: "dlt_123" }]) {
+    let seen;
+    resetNative({ createLink: async (o) => { seen = o; return created; } });
+    await mod.default.createLink(opts);
+    assert.deepEqual(seen, { destinationUrl: "", templateId: "dlt_123" });
+  }
+  assert.deepEqual(serializeCreateLinkOptions({ templateId: "dlt_123" }), { destinationUrl: "", templateId: "dlt_123" });
+});

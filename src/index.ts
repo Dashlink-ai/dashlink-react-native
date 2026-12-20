@@ -414,7 +414,7 @@ export type CreateLinkUtm = {
 /** Options for `Dashlink.createLink()` (spec v3.1 section 6, `POST /api/v1/sdk/create_link`). */
 export type CreateLinkOptions = {
   /** https web fallback destination. When omitted/blank the template's destination is used. */
-  destinationUrl: string;
+  destinationUrl?: string;
   /** Dynamic link template id; the organization's default template when omitted. */
   templateId?: string;
   deepLinkValue?: string;
@@ -611,91 +611,6 @@ function g4NativeTooOld(method: string): DashlinkError {
   );
 }
 
-const G4 = {
-  /**
-   * Creates a Dynamic Link from the app with a create-enabled SDK key
-   * (`sdk_create_enabled`). Resolves with the created (or reused) link.
-   *
-   * The native SDK sends `POST {apiBaseUrl}/api/v1/sdk/create_link` with the configured
-   * `dlk_sdk_` key, generates one `Idempotency-Key` (UUID) per call and reuses it on its at
-   * most two retries (1 s, then 3 s backoff) of transport errors and 5xx responses.
-   *
-   * Rejects with a `DashlinkError` whose `code` is one of `unauthorized`, `scope_missing`,
-   * `sdk_create_disabled`, `key_owner_invalid`, `quota_exceeded`, `rate_limited` (see
-   * `retryAfterSeconds`; also used for `daily_cap_exceeded` and any HTTP 429),
-   * `invalid_destination`, `domain_not_allowed`, `allow_list_empty`, `template_not_found`,
-   * `back_half_taken`, `network`, `api_error` (e.g. `subscription_required`, see `serverCode`),
-   * or `native_version_too_old` when the bridge or the native SDK lacks the G4 API (AC-X-1).
-   */
-  createLink(options: CreateLinkOptions): Promise<CreatedLink> {
-    let native: NativeSdk & NativeG4;
-    try {
-      native = requireNative() as NativeSdk & NativeG4;
-    } catch (e) {
-      return Promise.reject(e);
-    }
-    if (typeof native.createLink !== "function") {
-      return Promise.reject(g4NativeTooOld("createLink"));
-    }
-    const args = serializeCreateLinkOptions(options);
-    log("debug", "createLink start");
-    let p: Promise<unknown>;
-    try {
-      p = Promise.resolve(native.createLink(args));
-    } catch (e) {
-      p = Promise.reject(e);
-    }
-    return p.then(
-      (raw) => {
-        const link = normalizeCreatedLink(raw);
-        log("info", `createLink finish: url=${sanitizeUrl(link.url)} reused=${link.reused}`);
-        return link;
-      },
-      (e) => {
-        const err = toDashlinkError(e, "createLink");
-        log("error", `createLink finish: error=${err.code}${err.statusCode !== undefined ? ` status=${err.statusCode}` : ""}`);
-        throw err;
-      }
-    );
-  },
-
-  /**
-   * Overrides the API base URL used by `createLink()` (default `https://api.dashlink.ai`).
-   * Testing and staging only, e.g. `setApiBaseUrl("https://stagingapi.dashlink.ai")`.
-   * Rejects with `invalid_argument` when `url` is not an absolute http(s) URL, or
-   * `native_version_too_old` when the bridge or native SDK lacks the G4 API (AC-X-1).
-   */
-  setApiBaseUrl(url: string): Promise<void> {
-    const normalized = normalizeApiBaseUrl(url);
-    if (normalized === null) {
-      return Promise.reject(
-        new DashlinkError("invalid_argument", `setApiBaseUrl needs an absolute http(s) URL, got "${String(url)}"`)
-      );
-    }
-    let native: NativeSdk & NativeG4;
-    try {
-      native = requireNative() as NativeSdk & NativeG4;
-    } catch (e) {
-      return Promise.reject(e);
-    }
-    if (typeof native.setApiBaseUrl !== "function") {
-      return Promise.reject(g4NativeTooOld("setApiBaseUrl"));
-    }
-    let p: Promise<void>;
-    try {
-      p = Promise.resolve(native.setApiBaseUrl(normalized));
-    } catch (e) {
-      p = Promise.reject(e);
-    }
-    return p.then(
-      () => undefined,
-      (e) => {
-        throw toDashlinkError(e, "setApiBaseUrl");
-      }
-    );
-  },
-};
-
 export const Dashlink = {
   sdkVersion: "1.1.0" as const,
   configure(apiKey: string): Promise<void> {
@@ -867,12 +782,89 @@ export const Dashlink = {
     );
   },
 
-};
-
-Object.assign(Dashlink, {
   // --- Phase 2 (G4) ----------------------------------------------------------
-  createLink: G4.createLink,
-  setApiBaseUrl: G4.setApiBaseUrl,
-});
+  /**
+   * Creates a Dynamic Link from the app with a create-enabled SDK key
+   * (`sdk_create_enabled`). Resolves with the created (or reused) link.
+   *
+   * The native SDK sends `POST {apiBaseUrl}/api/v1/sdk/create_link` with the configured
+   * `dlk_sdk_` key, generates one `Idempotency-Key` (UUID) per call and reuses it on its at
+   * most two retries (1 s, then 3 s backoff) of transport errors and 5xx responses.
+   *
+   * Rejects with a `DashlinkError` whose `code` is one of `unauthorized`, `scope_missing`,
+   * `sdk_create_disabled`, `key_owner_invalid`, `quota_exceeded`, `rate_limited` (see
+   * `retryAfterSeconds`; also used for `daily_cap_exceeded` and any HTTP 429),
+   * `invalid_destination`, `domain_not_allowed`, `allow_list_empty`, `template_not_found`,
+   * `back_half_taken`, `network`, `api_error` (e.g. `subscription_required`, see `serverCode`),
+   * or `native_version_too_old` when the bridge or the native SDK lacks the G4 API (AC-X-1).
+   */
+  createLink(options: CreateLinkOptions): Promise<CreatedLink> {
+    let native: NativeSdk & NativeG4;
+    try {
+      native = requireNative() as NativeSdk & NativeG4;
+    } catch (e) {
+      return Promise.reject(e);
+    }
+    if (typeof native.createLink !== "function") {
+      return Promise.reject(g4NativeTooOld("createLink"));
+    }
+    const args = serializeCreateLinkOptions(options);
+    log("debug", "createLink start");
+    let p: Promise<unknown>;
+    try {
+      p = Promise.resolve(native.createLink(args));
+    } catch (e) {
+      p = Promise.reject(e);
+    }
+    return p.then(
+      (raw) => {
+        const link = normalizeCreatedLink(raw);
+        log("info", `createLink finish: url=${sanitizeUrl(link.url)} reused=${link.reused}`);
+        return link;
+      },
+      (e) => {
+        const err = toDashlinkError(e, "createLink");
+        log("error", `createLink finish: error=${err.code}${err.statusCode !== undefined ? ` status=${err.statusCode}` : ""}`);
+        throw err;
+      }
+    );
+  },
+
+  /**
+   * Overrides the API base URL used by `createLink()` (default `https://api.dashlink.ai`).
+   * Testing and staging only, e.g. `setApiBaseUrl("https://stagingapi.dashlink.ai")`.
+   * Rejects with `invalid_argument` when `url` is not an absolute http(s) URL, or
+   * `native_version_too_old` when the bridge or native SDK lacks the G4 API (AC-X-1).
+   */
+  setApiBaseUrl(url: string): Promise<void> {
+    const normalized = normalizeApiBaseUrl(url);
+    if (normalized === null) {
+      return Promise.reject(
+        new DashlinkError("invalid_argument", `setApiBaseUrl needs an absolute http(s) URL, got "${String(url)}"`)
+      );
+    }
+    let native: NativeSdk & NativeG4;
+    try {
+      native = requireNative() as NativeSdk & NativeG4;
+    } catch (e) {
+      return Promise.reject(e);
+    }
+    if (typeof native.setApiBaseUrl !== "function") {
+      return Promise.reject(g4NativeTooOld("setApiBaseUrl"));
+    }
+    let p: Promise<void>;
+    try {
+      p = Promise.resolve(native.setApiBaseUrl(normalized));
+    } catch (e) {
+      p = Promise.reject(e);
+    }
+    return p.then(
+      () => undefined,
+      (e) => {
+        throw toDashlinkError(e, "setApiBaseUrl");
+      }
+    );
+  },
+};
 
 export default Dashlink;
