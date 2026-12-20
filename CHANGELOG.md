@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 1.1.0
+
+- Phase 1 G1/G2 parity: `PendingDynamicLink` adds `deepLinkValue`, `params` (custom key/value data, default `{}`), `utmTerm`, `utmContent`, `utmId`, `isFirstOpen` and `matchConfidence`. Older native payloads are normalized to these defaults.
+- Stored links: `Dashlink.getFirstLink()`, `Dashlink.getLatestLink()` and `Dashlink.clearStoredLinks()`.
+- Probabilistic matching opt-out on Android: `Dashlink.setProbabilisticMatchingEnabled(enabled)` / `Dashlink.isProbabilisticMatchingEnabled()` (no-op on iOS, always `false`).
+- New methods reject with `native_version_too_old` on a native Dashlink SDK older than 1.1.0.
+- Requires native Dashlink Android **1.1.0** (`compileOnly ai.dashlink:dashlink-android:1.1.0`) and Dashlink iOS **1.1.0** (podspec `Dashlink ~> 1.1.0`).
+
 ## 1.0.4
 
 - Pin native Dashlink Android **1.0.3** and Dashlink iOS **1.0.3** (podspec `Dashlink ~> 1.0.3`): first-open `deferred_miss` reporting on both platforms, and the iOS deferred check now keeps the pasteboard link until the resolve succeeds (retryable failures retry on the next launch, up to 3 attempts or 72 hours). No JS API change; `getDynamicLink()` still returns `null` on a miss.
