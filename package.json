@@ -41,6 +41,6 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build:test": "tsc -p tsconfig.test.json && node -e \"require('fs').writeFileSync('test/.build/package.json','{\\\"type\\\":\\\"module\\\"}')\"",
-    "test": "npm run build:test && node --test test/phase1.test.mjs test/phase2-g3.test.mjs"
+    "test": "npm run build:test && node --test test/phase1.test.mjs test/phase2-g3.test.mjs test/phase2-g4.test.mjs"
   }
 }

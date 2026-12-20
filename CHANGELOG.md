@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Phase 2 G4: in-app link creation with `Dashlink.createLink(options)` (resolves `{ url, backHalf, domain, reused }`) and `Dashlink.setApiBaseUrl(url)` (testing/staging only). Failures reject with a typed `DashlinkError` (`code`, `statusCode`, `serverCode`, `retryAfterSeconds`). Any HTTP 429, including a proxy HTML page without `Retry-After`, maps to `rate_limited` with the message "Rate limit exceeded. Try again later.". Both methods reject with `native_version_too_old` when the bridge or the native Dashlink SDK lacks the G4 API (AC-X-1); the native pins stay on 1.1.0.
+
 - G3 diagnostics: `enableLogging()` and `validateIntegration()` reject with `native_version_too_old` when the native bridge lacks G3 or the native Dashlink SDK is older than 1.1.0 (AC-X-1). `enableLogging()` previously succeeded on an older bridge.
 
 ## 1.1.0

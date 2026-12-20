@@ -327,6 +327,290 @@ export function normalizeValidationReport(raw: unknown): ValidationReport {
   return { passed: !checks.some((c) => c.status === "FAIL"), checks };
 }
 
+// ---------------------------------------------------------------------------
+// Phase 2 (G4): in-app link creation. Spec v3.1 section 6.
+// ---------------------------------------------------------------------------
+
+/** Stable error codes carried by `DashlinkError.code` for `createLink()` and `setApiBaseUrl()`. */
+export const DashlinkErrorCodes = {
+  /** 401: the SDK key is missing, invalid, expired or revoked, or no `dlk_sdk_` key is configured. */
+  unauthorized: "unauthorized",
+  /** 403 `scope_missing`: the SDK key is not enabled for link creation. */
+  scopeMissing: "scope_missing",
+  /** 403 `sdk_create_disabled`: the organization kill switch is on. */
+  sdkCreateDisabled: "sdk_create_disabled",
+  /** 403 `key_owner_invalid`: the key creator is no longer an active member of the organization. */
+  keyOwnerInvalid: "key_owner_invalid",
+  /** 402 `quota_exceeded`: the plan's dynamic link quota is exhausted. */
+  quotaExceeded: "quota_exceeded",
+  /** 429 `rate_limited` or `daily_cap_exceeded` (see `retryAfterSeconds`). */
+  rateLimited: "rate_limited",
+  /** 422 `invalid_destination`. */
+  invalidDestination: "invalid_destination",
+  /** 422 `domain_not_allowed`: the destination host is not allow-listed. */
+  domainNotAllowed: "domain_not_allowed",
+  /** 422 `allow_list_empty`: the organization has no allowed destination hosts. */
+  allowListEmpty: "allow_list_empty",
+  /** 422 `template_not_found`. */
+  templateNotFound: "template_not_found",
+  /** 422 `back_half_taken`. */
+  backHalfTaken: "back_half_taken",
+  /** Offline, timeout or connection failure after the native retries. */
+  network: "network",
+  /** Any other server error, e.g. 403 `subscription_required`. See `serverCode`. */
+  apiError: "api_error",
+  /** The native SDK or bridge does not provide this method yet (AC-X-1). */
+  nativeVersionTooOld: "native_version_too_old",
+  /** A local argument was rejected before any request (e.g. `setApiBaseUrl` URL). */
+  invalidArgument: "invalid_argument",
+} as const;
+
+export type DashlinkErrorCode = (typeof DashlinkErrorCodes)[keyof typeof DashlinkErrorCodes];
+
+const KNOWN_CODES: ReadonlySet<string> = new Set(Object.values(DashlinkErrorCodes));
+
+/** Clean fallback message for any HTTP 429 (including a proxy HTML page without `Retry-After`). */
+export const RATE_LIMIT_FALLBACK_MESSAGE = "Rate limit exceeded. Try again later.";
+
+/** Typed error that `createLink()` and `setApiBaseUrl()` reject with. */
+export class DashlinkError extends Error {
+  /** One of the `DashlinkErrorCodes` values. */
+  readonly code: DashlinkErrorCode;
+  /** Seconds from the `Retry-After` header, for `rate_limited`. `undefined` when absent or not an integer. */
+  readonly retryAfterSeconds?: number;
+  /** HTTP status returned by the server, when known. */
+  readonly statusCode?: number;
+  /** Server `error.code` from the `{"error":{"code","message"}}` envelope, e.g. `subscription_required`. */
+  readonly serverCode?: string;
+
+  constructor(
+    code: DashlinkErrorCode,
+    message: string,
+    details: { retryAfterSeconds?: number; statusCode?: number; serverCode?: string } = {}
+  ) {
+    super(message);
+    this.name = "DashlinkError";
+    this.code = code;
+    if (details.retryAfterSeconds !== undefined) this.retryAfterSeconds = details.retryAfterSeconds;
+    if (details.statusCode !== undefined) this.statusCode = details.statusCode;
+    if (details.serverCode !== undefined) this.serverCode = details.serverCode;
+    Object.setPrototypeOf(this, DashlinkError.prototype);
+  }
+
+  get isRateLimited(): boolean {
+    return this.code === DashlinkErrorCodes.rateLimited;
+  }
+}
+
+/** UTM parameters for `CreateLinkOptions.utm`. */
+export type CreateLinkUtm = {
+  source?: string;
+  medium?: string;
+  campaign?: string;
+  term?: string;
+  content?: string;
+};
+
+/** Options for `Dashlink.createLink()` (spec v3.1 section 6, `POST /api/v1/sdk/create_link`). */
+export type CreateLinkOptions = {
+  /** https web fallback destination. When omitted/blank the template's destination is used. */
+  destinationUrl?: string;
+  /** Dynamic link template id; the organization's default template when omitted. */
+  templateId?: string;
+  deepLinkValue?: string;
+  /** Custom string key-values (deep link data, G1 limits). */
+  params?: Record<string, string>;
+  utm?: CreateLinkUtm;
+  /** Optional custom back-half. */
+  backHalf?: string;
+  title?: string;
+  /** Optional dedupe key; a match within 24 h returns the existing link with `reused: true`. */
+  dedupeKey?: string;
+  expiresInSeconds?: number;
+};
+
+/** Result of a successful `Dashlink.createLink()` call. */
+export type CreatedLink = {
+  /** The short Dynamic Link URL, e.g. `https://yourbrand.dshl.in/Ab12Cd`. */
+  url: string;
+  backHalf: string;
+  domain: string;
+  /** `true` when the server returned an existing link (24 h dedupe or an `Idempotency-Key` replay). */
+  reused: boolean;
+};
+
+/** Arguments sent to the native bridges (camelCase, same keys as the Flutter plugin). */
+export type CreateLinkBridgeArgs = {
+  destinationUrl: string;
+  templateId?: string;
+  deepLinkValue?: string;
+  params?: Record<string, string>;
+  utm?: Record<string, string>;
+  backHalf?: string;
+  title?: string;
+  dedupeKey?: string;
+  expiresInSeconds?: number;
+};
+
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+/**
+ * Serialize `CreateLinkOptions` into the bridge arguments. Null, undefined and
+ * empty optional values are omitted so template defaults apply. The native SDK
+ * turns these into the snake_case JSON body (`destination_url`, `template_id`,
+ * `deep_link_value`, `params`, `utm`, `back_half`, `title`, `dedupe_key`,
+ * `expires_in_seconds`).
+ */
+export function serializeCreateLinkOptions(options: CreateLinkOptions): CreateLinkBridgeArgs {
+  const o = (options ?? {}) as Record<string, unknown>;
+  const out: CreateLinkBridgeArgs = {
+    destinationUrl: typeof o.destinationUrl === "string" ? o.destinationUrl : "",
+  };
+  const templateId = nonEmptyString(o.templateId);
+  if (templateId !== undefined) out.templateId = templateId;
+  const deepLinkValue = nonEmptyString(o.deepLinkValue);
+  if (deepLinkValue !== undefined) out.deepLinkValue = deepLinkValue;
+  if (o.params && typeof o.params === "object" && !Array.isArray(o.params)) {
+    const params: Record<string, string> = {};
+    let count = 0;
+    for (const key of Object.keys(o.params as Record<string, unknown>)) {
+      const v = (o.params as Record<string, unknown>)[key];
+      if (typeof v === "string") {
+        Object.defineProperty(params, key, { value: v, enumerable: true, writable: true, configurable: true });
+        count++;
+      }
+    }
+    if (count > 0) out.params = params;
+  }
+  if (o.utm && typeof o.utm === "object") {
+    const utm: Record<string, string> = {};
+    let count = 0;
+    for (const key of ["source", "medium", "campaign", "term", "content"]) {
+      const v = nonEmptyString((o.utm as Record<string, unknown>)[key]);
+      if (v !== undefined) {
+        utm[key] = v;
+        count++;
+      }
+    }
+    if (count > 0) out.utm = utm;
+  }
+  for (const key of ["backHalf", "title", "dedupeKey"] as const) {
+    const v = nonEmptyString(o[key]);
+    if (v !== undefined) out[key] = v;
+  }
+  if (typeof o.expiresInSeconds === "number" && Number.isFinite(o.expiresInSeconds)) {
+    out.expiresInSeconds = o.expiresInSeconds;
+  }
+  return out;
+}
+
+function asFiniteNumber(value: unknown): number | undefined {
+  if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
+  if (typeof value === "string" && /^-?\d+$/.test(value.trim())) return Number(value.trim());
+  return undefined;
+}
+
+function looksLikeHtml(message: string): boolean {
+  return /<\s*(!doctype|html|head|body|title|h1|div|p)\b/i.test(message);
+}
+
+type NativeRejection = {
+  code?: unknown;
+  message?: unknown;
+  userInfo?: unknown;
+  statusCode?: unknown;
+  serverCode?: unknown;
+  retryAfterSeconds?: unknown;
+};
+
+/**
+ * Map a native bridge rejection to a typed `DashlinkError`.
+ *
+ * Native details (`userInfo`) may carry `statusCode`, `serverCode` and
+ * `retryAfterSeconds`. Any HTTP 429, `rate_limited` or `daily_cap_exceeded`
+ * becomes `rate_limited`; an HTML or empty message is replaced by
+ * `RATE_LIMIT_FALLBACK_MESSAGE`, so a proxy HTML page is never surfaced.
+ */
+export function toDashlinkError(e: unknown, method: string): DashlinkError {
+  if (e instanceof DashlinkError) return e;
+  const raw: NativeRejection = e && typeof e === "object" ? (e as NativeRejection) : {};
+  const info: Record<string, unknown> =
+    raw.userInfo && typeof raw.userInfo === "object" ? (raw.userInfo as Record<string, unknown>) : {};
+  const nativeCode = typeof raw.code === "string" ? raw.code : undefined;
+  let message = typeof raw.message === "string" ? raw.message : typeof e === "string" ? e : "";
+  const statusCode = asFiniteNumber(info.statusCode ?? raw.statusCode);
+  let serverCode = nonEmptyString(info.serverCode ?? raw.serverCode);
+  const retryAfterRaw = asFiniteNumber(info.retryAfterSeconds ?? raw.retryAfterSeconds);
+  const retryAfterSeconds =
+    retryAfterRaw !== undefined && Number.isInteger(retryAfterRaw) && retryAfterRaw >= 0 ? retryAfterRaw : undefined;
+
+  let code: DashlinkErrorCode;
+  if (nativeCode === "rate_limited" || nativeCode === "daily_cap_exceeded" || statusCode === 429) {
+    code = "rate_limited";
+    if (serverCode === undefined && nativeCode === "daily_cap_exceeded") serverCode = "daily_cap_exceeded";
+  } else if (nativeCode === "not_configured") {
+    // iOS reports an unconfigured SDK as `unauthorized`; keep both platforms aligned.
+    code = "unauthorized";
+    serverCode = serverCode ?? "not_configured";
+  } else if (nativeCode !== undefined && KNOWN_CODES.has(nativeCode)) {
+    code = nativeCode as DashlinkErrorCode;
+  } else if (nativeCode === undefined && statusCode === 401) {
+    code = "unauthorized";
+  } else if (nativeCode === undefined && statusCode === 402) {
+    code = "quota_exceeded";
+  } else {
+    code = "api_error";
+    if (serverCode === undefined && nativeCode !== undefined) serverCode = nativeCode;
+  }
+
+  if (code === "rate_limited") {
+    if (message.trim().length === 0 || looksLikeHtml(message)) message = RATE_LIMIT_FALLBACK_MESSAGE;
+  } else if (looksLikeHtml(message)) {
+    message = `Dashlink.${method}() failed${statusCode !== undefined ? ` (HTTP ${statusCode})` : ""}.`;
+  }
+  if (message.length === 0) message = `Dashlink.${method}() failed (${code}).`;
+
+  return new DashlinkError(code, message, {
+    statusCode,
+    serverCode,
+    retryAfterSeconds: code === "rate_limited" ? retryAfterSeconds : undefined,
+  });
+}
+
+function normalizeCreatedLink(raw: unknown): CreatedLink {
+  const m = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const truthy = (v: unknown) => v === true || v === 1 || v === "1" || v === "true";
+  return {
+    url: typeof m.url === "string" ? m.url : m.url != null ? String(m.url) : "",
+    backHalf: typeof m.backHalf === "string" ? m.backHalf : "",
+    domain: typeof m.domain === "string" ? m.domain : "",
+    reused: truthy(m.reused),
+  };
+}
+
+/** Normalize `setApiBaseUrl` input; returns `null` when it is not an absolute http(s) URL. */
+export function normalizeApiBaseUrl(url: unknown): string | null {
+  if (typeof url !== "string") return null;
+  const trimmed = url.trim().replace(/\/+$/, "");
+  const m = /^(https?):\/\/([^/?#]+)(\/[^?#]*)?$/i.exec(trimmed);
+  if (!m || m[2].length === 0) return null;
+  return trimmed;
+}
+
+type NativeG4 = {
+  createLink?(options: CreateLinkBridgeArgs): Promise<unknown>;
+  setApiBaseUrl?(url: string): Promise<void>;
+};
+
+function g4NativeTooOld(method: string): DashlinkError {
+  return new DashlinkError(
+    "native_version_too_old",
+    `Dashlink.${method}() requires a native Dashlink SDK with the G4 createLink API. Update the native Dashlink dependency.`
+  );
+}
+
 export const Dashlink = {
   sdkVersion: "1.1.0" as const,
   configure(apiKey: string): Promise<void> {
@@ -494,6 +778,90 @@ export const Dashlink = {
       (e) => {
         log("error", `validateIntegration: failed error=${errorMessage(e)}`);
         throw e;
+      }
+    );
+  },
+
+  // --- Phase 2 (G4) ----------------------------------------------------------
+  /**
+   * Creates a Dynamic Link from the app with a create-enabled SDK key
+   * (`sdk_create_enabled`). Resolves with the created (or reused) link.
+   *
+   * The native SDK sends `POST {apiBaseUrl}/api/v1/sdk/create_link` with the configured
+   * `dlk_sdk_` key, generates one `Idempotency-Key` (UUID) per call and reuses it on its at
+   * most two retries (1 s, then 3 s backoff) of transport errors and 5xx responses.
+   *
+   * Rejects with a `DashlinkError` whose `code` is one of `unauthorized`, `scope_missing`,
+   * `sdk_create_disabled`, `key_owner_invalid`, `quota_exceeded`, `rate_limited` (see
+   * `retryAfterSeconds`; also used for `daily_cap_exceeded` and any HTTP 429),
+   * `invalid_destination`, `domain_not_allowed`, `allow_list_empty`, `template_not_found`,
+   * `back_half_taken`, `network`, `api_error` (e.g. `subscription_required`, see `serverCode`),
+   * or `native_version_too_old` when the bridge or the native SDK lacks the G4 API (AC-X-1).
+   */
+  createLink(options: CreateLinkOptions): Promise<CreatedLink> {
+    let native: NativeSdk & NativeG4;
+    try {
+      native = requireNative() as NativeSdk & NativeG4;
+    } catch (e) {
+      return Promise.reject(e);
+    }
+    if (typeof native.createLink !== "function") {
+      return Promise.reject(g4NativeTooOld("createLink"));
+    }
+    const args = serializeCreateLinkOptions(options);
+    log("debug", "createLink start");
+    let p: Promise<unknown>;
+    try {
+      p = Promise.resolve(native.createLink(args));
+    } catch (e) {
+      p = Promise.reject(e);
+    }
+    return p.then(
+      (raw) => {
+        const link = normalizeCreatedLink(raw);
+        log("info", `createLink finish: url=${sanitizeUrl(link.url)} reused=${link.reused}`);
+        return link;
+      },
+      (e) => {
+        const err = toDashlinkError(e, "createLink");
+        log("error", `createLink finish: error=${err.code}${err.statusCode !== undefined ? ` status=${err.statusCode}` : ""}`);
+        throw err;
+      }
+    );
+  },
+
+  /**
+   * Overrides the API base URL used by `createLink()` (default `https://api.dashlink.ai`).
+   * Testing and staging only, e.g. `setApiBaseUrl("https://stagingapi.dashlink.ai")`.
+   * Rejects with `invalid_argument` when `url` is not an absolute http(s) URL, or
+   * `native_version_too_old` when the bridge or native SDK lacks the G4 API (AC-X-1).
+   */
+  setApiBaseUrl(url: string): Promise<void> {
+    const normalized = normalizeApiBaseUrl(url);
+    if (normalized === null) {
+      return Promise.reject(
+        new DashlinkError("invalid_argument", `setApiBaseUrl needs an absolute http(s) URL, got "${String(url)}"`)
+      );
+    }
+    let native: NativeSdk & NativeG4;
+    try {
+      native = requireNative() as NativeSdk & NativeG4;
+    } catch (e) {
+      return Promise.reject(e);
+    }
+    if (typeof native.setApiBaseUrl !== "function") {
+      return Promise.reject(g4NativeTooOld("setApiBaseUrl"));
+    }
+    let p: Promise<void>;
+    try {
+      p = Promise.resolve(native.setApiBaseUrl(normalized));
+    } catch (e) {
+      p = Promise.reject(e);
+    }
+    return p.then(
+      () => undefined,
+      (e) => {
+        throw toDashlinkError(e, "setApiBaseUrl");
       }
     );
   },

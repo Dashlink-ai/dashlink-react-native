@@ -13,6 +13,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
+import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableMap
 import ai.dashlink.sdk.Dashlink
 import ai.dashlink.sdk.PendingDynamicLink
@@ -126,6 +127,20 @@ class DashlinkModule(private val ctx: ReactApplicationContext) :
                 BridgeLogger.error("handleUniversalLink finish: error=${e.message}")
                 promise.reject("resolve", e.message)
             }
+    }
+
+    // Phase 2 (G4) in-app link creation. Delegates to the native Android G4 API by reflection
+    // (DashlinkCreateLinkBridge); rejects with native_version_too_old when the native SDK
+    // lacks G4 (1.1.0 or older) or throws LinkageError (AC-X-1).
+
+    @ReactMethod
+    fun createLink(options: ReadableMap?, promise: Promise) {
+        DashlinkCreateLinkBridge(ctx.applicationContext).createLink(options, promise)
+    }
+
+    @ReactMethod
+    fun setApiBaseUrl(url: String?, promise: Promise) {
+        DashlinkCreateLinkBridge(ctx.applicationContext).setApiBaseUrl(url, promise)
     }
 
     // Phase 1 (G2) stored links and the probabilistic-matching opt-out. Each new
