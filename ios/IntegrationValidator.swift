@@ -24,7 +24,7 @@ final class RNIntegrationValidator {
     static let perCheckTimeout: TimeInterval = 5.0
     static let totalTimeout: TimeInterval = 10.0
     static let defaultMissHost = "dshl.in"
-    static let sdkVersion = "1.1.0"
+    static let sdkVersion = "1.2.0"
 
     private let session: URLSession
     private let bundleIdentifier: () -> String?

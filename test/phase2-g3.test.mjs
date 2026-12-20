@@ -46,7 +46,7 @@ test("G3 API surface is exported", () => {
   for (const m of ["enableLogging", "setLogHandler", "validateIntegration"]) {
     assert.equal(typeof Dashlink[m], "function", m);
   }
-  assert.equal(Dashlink.sdkVersion, "1.1.0");
+  assert.equal(Dashlink.sdkVersion, "1.2.0");
 });
 
 test("AC-G3-1: logging is off by default ('none') -> zero Dashlink log lines", async () => {

@@ -18,13 +18,13 @@ await Dashlink.setDynamicLinkHosts(["demo.dshl.in"]);
 ## 2. Add the package
 
 ```bash
-npm install @dashlink-ai/react-native@1.1.0
+npm install @dashlink-ai/react-native@1.2.0
 ```
 
 The host app also depends on the native SDKs:
 
-- Android: `implementation("ai.dashlink:dashlink-android:1.1.0")` (Maven Central) or JitPack `com.github.Dashlink-ai:dashlink-android:1.1.0`
-- iOS: add `pod 'Dashlink', :git => 'https://github.com/Dashlink-ai/dashlink-ios.git', :tag => '1.1.0'` to your app's `ios/Podfile` (inside your app target) and run `pod install`. CocoaPods Trunk no longer accepts new pods.
+- Android: `implementation("ai.dashlink:dashlink-android:1.2.0")` (Maven Central) or JitPack `com.github.Dashlink-ai:dashlink-android:1.2.0`
+- iOS: add `pod 'Dashlink', :git => 'https://github.com/Dashlink-ai/dashlink-ios.git', :tag => '1.2.0'` to your app's `ios/Podfile` (inside your app target) and run `pod install`. CocoaPods Trunk no longer accepts new pods.
 
 Register `DashlinkPackage` if Android autolinking does not pick it up. Rebuild the native app.
 

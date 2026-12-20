@@ -139,9 +139,9 @@ final class DashlinkModule: NSObject {
 
     // MARK: - Phase 2 (G4) in-app link creation
     //
-    // Delegates to the native Dashlink iOS G4 API when the linked pod provides it
-    // (runtime symbol lookup, see DashlinkCreateLinkBridge.swift). Against the pinned
-    // Dashlink ~> 1.1.0 pod the symbols are absent and both methods reject with
+    // Delegates directly to the native Dashlink iOS G4 API (see DashlinkCreateLinkBridge.swift).
+    // The podspec requires Dashlink ~> 1.2.0; a linked native SDK older than 1.2.0 makes both
+    // methods reject with
     // `native_version_too_old` (AC-X-1). Error details (statusCode, serverCode,
     // retryAfterSeconds) are carried in the NSError userInfo, which RN exposes as
     // `error.userInfo`.

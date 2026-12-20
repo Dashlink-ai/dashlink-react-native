@@ -538,7 +538,7 @@ internal class IntegrationValidator(
         const val PER_CHECK_TIMEOUT_MS = 5_000L
         const val TOTAL_TIMEOUT_MS = 10_000L
         const val DEFAULT_HOST = "dshl.in"
-        const val BRIDGE_SDK_VERSION = "1.1.0"
+        const val BRIDGE_SDK_VERSION = "1.2.0"
         private const val KEY_PREFIX = "dlk_sdk_"
 
         const val PASS = "PASS"

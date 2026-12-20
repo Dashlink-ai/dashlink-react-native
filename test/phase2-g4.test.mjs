@@ -29,10 +29,10 @@ function rejectWith(code, message, userInfo) {
   };
 }
 
-test("G4 API surface is exported and versions stay 1.1.0", () => {
+test("G4 API surface is exported and version is 1.2.0", () => {
   assert.equal(typeof Dashlink.createLink, "function");
   assert.equal(typeof Dashlink.setApiBaseUrl, "function");
-  assert.equal(Dashlink.sdkVersion, "1.1.0");
+  assert.equal(Dashlink.sdkVersion, "1.2.0");
   assert.equal(typeof DashlinkError, "function");
   assert.deepEqual(Object.values(DashlinkErrorCodes).sort(), [
     "allow_list_empty", "api_error", "back_half_taken", "domain_not_allowed", "invalid_argument",
@@ -240,16 +240,18 @@ test("B1: omitted or blank destinationUrl with templateId is forwarded to the br
   }
 });
 
-test("B1 iOS bridge: omitted/blank destinationUrl becomes nil (URL?), mirror matches iOS PR #4 URL?", () => {
+test("B1 iOS bridge: omitted/blank destinationUrl becomes nil (URL?), passed to Dashlink iOS 1.2.0 CreateLinkOptions", () => {
   const swift = repoFile("ios/DashlinkCreateLinkBridge.swift");
-  assert.match(swift, /struct RNMirrorCreateLinkOptions \{\s*(\/\/\/[^\n]*\n)*\s*var destinationUrl: URL\?\n/);
-  assert.doesNotMatch(swift, /var destinationUrl: URL\n/);
+  // Release 1.2.0: the bridge uses the native Dashlink.CreateLinkOptions (destinationUrl: URL?) directly.
+  assert.match(swift, /static func options\(from dict: \[String: Any\]\) -> CreateLinkOptions\? \{/);
+  assert.match(swift, /import Dashlink\n/);
+  assert.doesNotMatch(swift, /RNMirror|dlsym|unsafeBitCast|DashlinkRNCallSwiftMethod/);
   const body = swift.slice(swift.indexOf("static func options(from dict"), swift.indexOf("static func looksLikeHTML"));
   assert.match(body, /var url: URL\? = nil/);
   assert.match(body, /if !destination\.isEmpty \{/);
   assert.match(body, /destinationUrl: url,/);
   // No placeholder destination is substituted anywhere in the iOS sources.
-  for (const f of ["ios/DashlinkCreateLinkBridge.swift", "ios/DashlinkModule.swift", "ios/DashlinkModule.m", "ios/DashlinkG4Thunk.m"]) {
+  for (const f of ["ios/DashlinkCreateLinkBridge.swift", "ios/DashlinkModule.swift", "ios/DashlinkModule.m"]) {
     assert.doesNotMatch(repoFile(f), /invalid\.invalid/, `${f} must not contain the invalid.invalid sentinel`);
   }
 });

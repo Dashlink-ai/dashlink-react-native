@@ -612,7 +612,7 @@ function g4NativeTooOld(method: string): DashlinkError {
 }
 
 export const Dashlink = {
-  sdkVersion: "1.1.0" as const,
+  sdkVersion: "1.2.0" as const,
   configure(apiKey: string): Promise<void> {
     let p: Promise<void>;
     try {

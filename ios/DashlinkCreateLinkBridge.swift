@@ -1,101 +1,23 @@
 import Foundation
+import Dashlink
 
 // Phase 2 (G4) in-app link creation bridge (`createLink`, `setApiBaseUrl`). Spec v3.1 section 6.
 //
-// The pod compiles against the published Dashlink iOS 1.1.0 pod, which has no G4 API, and the
-// G4 API of dashlink-ios (PR #4, ac57ece) is pure Swift (not @objc), so it cannot be referenced
-// at compile time or through the Objective-C runtime. The bridge therefore looks the G4 entry
-// points up at runtime by their Swift symbol names (dlsym). When they are absent (Dashlink
-// 1.1.0 or older) `createLink` / `setApiBaseUrl` reject with `native_version_too_old` (AC-X-1).
-// When they are present (a Dashlink iOS build with G4) the bridge delegates to the native
-// implementation through the DashlinkG4Thunk trampolines, using layout-compatible mirror
-// types for CreateLinkOptions, CreatedLink and DashlinkError.
+// Release 1.2.0: the pod depends on Dashlink iOS ~> 1.2.0, which ships the public Swift G4 API
+// (`DynamicLinks.shared.createLink(_:completion:)`, `DynamicLinks.setApiBaseUrl(_:)`,
+// `CreateLinkOptions`, `CreatedLink`, `DashlinkError`). The bridge calls that API directly.
+// The runtime symbol lookup, layout mirrors and assembly Swift calling-convention trampoline that were used
+// while the wrapper compiled against Dashlink iOS 1.1.0 are removed.
 //
-// Note: `DynamicLinks.sdkVersion` is still "1.1.0" on the G4 branch of dashlink-ios, so the
-// capability check uses symbol presence rather than the version string.
-
-@_silgen_name("dlsym")
-private func dlsymRaw(_ handle: UnsafeMutableRawPointer?, _ symbol: UnsafePointer<CChar>) -> UnsafeMutableRawPointer?
-
-@_silgen_name("DashlinkRNCallSwiftMethod")
-private func callSwiftMethod(
-    _ fn: UnsafeMutableRawPointer,
-    _ options: UnsafeRawPointer,
-    _ closureFn: UnsafeRawPointer,
-    _ closureCtx: UnsafeRawPointer?,
-    _ this: UnsafeMutableRawPointer
-)
-
-/// Layout mirror of `Dashlink.CreateLinkOptions` (dashlink-ios PR #4). Field order and types must match.
-/// `destinationUrl` is `URL?` (dashlink-ios PR #4 optional destination): `nil` means omitted, so the
-/// native SDK leaves `destination_url` out of the request and the template's destination applies.
-struct RNMirrorCreateLinkOptions {
-    var destinationUrl: URL?
-    var templateId: String?
-    var deepLinkValue: String?
-    var params: [String: String]
-    var utmSource: String?
-    var utmMedium: String?
-    var utmCampaign: String?
-    var utmTerm: String?
-    var utmContent: String?
-    var backHalf: String?
-    var title: String?
-    var dedupeKey: String?
-    var expiresInSeconds: Int?
-}
-
-/// Layout mirror of `Dashlink.CreatedLink`.
-struct RNMirrorCreatedLink {
-    let url: URL
-    let backHalf: String
-    let domain: String
-    let reused: Bool
-}
-
-/// Layout mirror of `Dashlink.DashlinkError` (case order and payloads must match).
-enum RNMirrorDashlinkError: Error {
-    case invalidURL
-    case httpStatus(Int)
-    case emptyBody
-    case decode
-    case notConfigured
-    case invalidAPIKey
-    case unauthorized
-    case scopeMissing
-    case createDisabled
-    case keyOwnerInvalid
-    case quotaExceeded
-    case rateLimited(retryAfter: TimeInterval?)
-    case invalidDestination
-    case domainNotAllowed
-    case allowListEmpty
-    case templateNotFound
-    case backHalfTaken
-    case network
-    case apiError(status: Int, code: String, message: String?)
-}
+// If the linked native Dashlink iOS SDK is older than 1.2.0, `createLink` / `setApiBaseUrl`
+// reject with `native_version_too_old` (AC-X-1).
 
 enum DashlinkCreateLinkBridge {
     static let rateLimitFallbackMessage = "Rate limit exceeded. Try again later."
 
-    private static let createSymbol =
-        "$s8Dashlink12DynamicLinksC10createLink_10completionyAA06CreateE7OptionsV_ys6ResultOyAA07CreatedE0VAA0A5ErrorOGctF"
-    private static let sharedAccessorSymbol = "$s8Dashlink12DynamicLinksC6sharedACvau"
-    private static let setApiBaseUrlSymbol = "$s8Dashlink12DynamicLinksC13setApiBaseUrlyy10Foundation3URLVFZ"
-
-    private static func symbol(_ name: String) -> UnsafeMutableRawPointer? {
-        // RTLD_DEFAULT == (void *)-2 on Apple platforms.
-        name.withCString { dlsymRaw(UnsafeMutableRawPointer(bitPattern: -2), $0) }
-    }
-
-    /// `true` when the linked native Dashlink iOS SDK provides the G4 createLink API.
+    /// `true` when the linked native Dashlink iOS SDK is 1.2.0 or newer (ships the G4 createLink API).
     static var isAvailable: Bool {
-        #if arch(arm64) || arch(x86_64)
-        return symbol(createSymbol) != nil && symbol(sharedAccessorSymbol) != nil
-        #else
-        return false
-        #endif
+        DashlinkModule.versionAtLeast(DynamicLinks.sdkVersion, "1.2.0")
     }
 
     struct Rejection {
@@ -117,7 +39,7 @@ enum DashlinkCreateLinkBridge {
         return s
     }
 
-    static func options(from dict: [String: Any]) -> RNMirrorCreateLinkOptions? {
+    static func options(from dict: [String: Any]) -> CreateLinkOptions? {
         // Omitted or blank destinationUrl stays nil (never a placeholder URL), so a template-only
         // createLink uses the template's destination (spec v3.1 section 6 req 3(a), AC-G4-15).
         let destination = ((dict["destinationUrl"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -132,7 +54,7 @@ enum DashlinkCreateLinkBridge {
         }
         let utm = dict["utm"] as? [String: Any] ?? [:]
         let expires = (dict["expiresInSeconds"] as? NSNumber)?.intValue
-        return RNMirrorCreateLinkOptions(
+        return CreateLinkOptions(
             destinationUrl: url,
             templateId: str(dict, "templateId"),
             deepLinkValue: str(dict, "deepLinkValue"),
@@ -154,7 +76,7 @@ enum DashlinkCreateLinkBridge {
     }
 
     /// Maps a native G4 error to the spec v3.1 section 6 codes (same mapping as Flutter PR #6).
-    static func map(_ error: RNMirrorDashlinkError) -> Rejection {
+    static func map(_ error: DashlinkError) -> Rejection {
         var code = "api_error"
         var info: [String: Any] = [:]
         var message = "createLink failed"
@@ -206,23 +128,20 @@ enum DashlinkCreateLinkBridge {
         return Rejection(code: code, message: message, userInfo: info)
     }
 
-    /// Delegates to native `DynamicLinks.shared.createLink`. Completion runs on an arbitrary queue.
+    /// Delegates to native `DynamicLinks.shared.createLink(_:completion:)`.
     static func createLink(
         _ dict: [String: Any],
         completion: @escaping (_ link: [String: Any]?, _ rejection: Rejection?) -> Void
     ) {
-        #if arch(arm64) || arch(x86_64)
-        guard let create = symbol(createSymbol), let sharedAccessor = symbol(sharedAccessorSymbol) else {
+        guard isAvailable else {
             completion(nil, tooOld("createLink"))
             return
         }
-        guard var options = options(from: dict) else {
+        guard let options = options(from: dict) else {
             completion(nil, Rejection(code: "invalid_destination", message: "destinationUrl is not a valid URL", userInfo: ["serverCode": "invalid_destination"]))
             return
         }
-        typealias Accessor = @convention(thin) () -> UnsafeMutablePointer<UnsafeMutableRawPointer>
-        let shared = unsafeBitCast(sharedAccessor, to: Accessor.self)().pointee
-        let handler: (Result<RNMirrorCreatedLink, RNMirrorDashlinkError>) -> Void = { result in
+        DynamicLinks.shared.createLink(options) { result in
             switch result {
             case .success(let link):
                 completion([
@@ -235,23 +154,12 @@ enum DashlinkCreateLinkBridge {
                 completion(nil, map(error))
             }
         }
-        withExtendedLifetime(handler) {
-            let raw = unsafeBitCast(handler, to: (UnsafeRawPointer, UnsafeRawPointer?).self)
-            withUnsafePointer(to: &options) { opts in
-                callSwiftMethod(create, UnsafeRawPointer(opts), raw.0, raw.1, shared)
-            }
-        }
-        #else
-        completion(nil, tooOld("createLink"))
-        #endif
     }
 
     /// Delegates to native `DynamicLinks.setApiBaseUrl(_:)`. Returns a rejection or nil on success.
     static func setApiBaseUrl(_ url: URL) -> Rejection? {
-        guard let setter = symbol(setApiBaseUrlSymbol) else { return tooOld("setApiBaseUrl") }
-        var value = url
-        typealias SetFn = @convention(thin) (UnsafeRawPointer) -> Void
-        withUnsafePointer(to: &value) { unsafeBitCast(setter, to: SetFn.self)(UnsafeRawPointer($0)) }
+        guard isAvailable else { return tooOld("setApiBaseUrl") }
+        DynamicLinks.setApiBaseUrl(url)
         return nil
     }
 }
