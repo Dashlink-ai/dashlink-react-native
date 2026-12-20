@@ -24,8 +24,15 @@ class DashlinkModule(private val ctx: ReactApplicationContext) :
 
     private var hosts: List<String> = emptyList()
 
+    /** Last key passed to configure() through this bridge (kept as given, for key.present). */
+    @Volatile
+    private var lastConfiguredKey: String? = null
+
     private companion object {
         const val ACTIVITY_WAIT_MS = 10_000L
+        val validateExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            Thread(r, "dashlink-rn-validate-bridge").apply { isDaemon = true }
+        }
     }
 
     override fun getName(): String = "Dashlink"
@@ -33,6 +40,7 @@ class DashlinkModule(private val ctx: ReactApplicationContext) :
     @ReactMethod
     fun setDynamicLinkHosts(hosts: ReadableArray, promise: Promise) {
         this.hosts = (0 until hosts.size()).mapNotNull { hosts.getString(it) }
+        BridgeLogger.info("hosts set: count=${this.hosts.size} hosts=${this.hosts.joinToString(",")}")
         applyHosts()
         promise.resolve(null)
     }
@@ -41,9 +49,12 @@ class DashlinkModule(private val ctx: ReactApplicationContext) :
     fun configure(apiKey: String, promise: Promise) {
         try {
             Dashlink.configure(ctx, apiKey)
+            lastConfiguredKey = apiKey
+            BridgeLogger.info("configure: key=${BridgeLogger.maskApiKey(apiKey)}")
             applyHosts()
             promise.resolve(null)
         } catch (e: Exception) {
+            BridgeLogger.error("configure: failed key=${BridgeLogger.maskApiKey(apiKey)}")
             promise.reject("configure", e.message)
         }
     }
@@ -60,9 +71,16 @@ class DashlinkModule(private val ctx: ReactApplicationContext) :
 
     private fun resolveFromActivity(activity: Activity, promise: Promise) {
         applyHosts(activity)
+        BridgeLogger.debug("getDynamicLink start")
         Dashlink.getInstance(activity).getDynamicLink(activity.intent)
-            .addOnSuccessListener { pending -> promise.resolve(pending.toMap()) }
-            .addOnFailureListener { e -> promise.reject("resolve", e.message) }
+            .addOnSuccessListener { pending ->
+                logResolved("getDynamicLink", pending)
+                promise.resolve(pending.toMap())
+            }
+            .addOnFailureListener { e ->
+                BridgeLogger.error("getDynamicLink finish: error=${e.message}")
+                promise.reject("resolve", e.message)
+            }
     }
 
     // On RN 0.73 the JS startup effect can run before the host Activity is attached.
@@ -98,9 +116,16 @@ class DashlinkModule(private val ctx: ReactApplicationContext) :
     fun handleUniversalLink(url: String, promise: Promise) {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
         applyHosts()
+        BridgeLogger.debug("handleUniversalLink start")
         Dashlink.getInstance(ctx).getDynamicLink(intent)
-            .addOnSuccessListener { pending -> promise.resolve(pending.toMap()) }
-            .addOnFailureListener { e -> promise.reject("resolve", e.message) }
+            .addOnSuccessListener { pending ->
+                logResolved("handleUniversalLink", pending)
+                promise.resolve(pending.toMap())
+            }
+            .addOnFailureListener { e ->
+                BridgeLogger.error("handleUniversalLink finish: error=${e.message}")
+                promise.reject("resolve", e.message)
+            }
     }
 
     // Phase 1 (G2) stored links and the probabilistic-matching opt-out. Each new
@@ -173,6 +198,79 @@ class DashlinkModule(private val ctx: ReactApplicationContext) :
         } catch (e: Exception) {
             promise.reject("probabilistic_matching", e.cause?.message ?: e.message)
         }
+    }
+
+    // Phase 2 (G3) diagnostics. Implemented in the bridge so it builds and runs
+    // against the published native Dashlink Android 1.1.0 (G3 native APIs are not
+    // released yet). Never publishes analytics.
+
+    @ReactMethod
+    fun enableLogging(level: String?, promise: Promise) {
+        BridgeLogger.updateLevel(level)
+        promise.resolve(null)
+    }
+
+    @ReactMethod
+    fun validateIntegration(promise: Promise) {
+        validateExecutor.execute {
+            try {
+                val key = configuredApiKey()
+                val hostsSnapshot = hosts
+                BridgeLogger.info("validateIntegration: start hosts=${hostsSnapshot.size}")
+                val report = IntegrationValidator(IntegrationValidator.AndroidEnvironment(ctx))
+                    .validate(key, hostsSnapshot)
+                BridgeLogger.info(
+                    "validateIntegration: finish passed=${report.passed} " +
+                        report.checks.joinToString(" ") { "${it.id}=${it.status}" },
+                )
+                val checks = Arguments.createArray()
+                report.checks.forEach { c ->
+                    checks.pushMap(
+                        Arguments.createMap().apply {
+                            putString("id", c.id)
+                            putString("status", c.status)
+                            putString("message", c.message)
+                            if (c.fix == null) putNull("fix") else putString("fix", c.fix)
+                        },
+                    )
+                }
+                promise.resolve(
+                    Arguments.createMap().apply {
+                        putBoolean("passed", report.passed)
+                        putArray("checks", checks)
+                    },
+                )
+            } catch (e: Exception) {
+                BridgeLogger.error("validateIntegration: failed")
+                promise.reject("validate", e.message)
+            }
+        }
+    }
+
+    /**
+     * Raw configured key: the key passed to configure() in this process, else the
+     * key the native SDK persisted (SharedPreferences "ai.dashlink.sdk" / "api_key").
+     * Read raw so a stale wrong-prefix value is reported by key.present.
+     */
+    private fun configuredApiKey(): String? {
+        lastConfiguredKey?.let { if (it.isNotBlank()) return it }
+        return try {
+            ctx.applicationContext
+                .getSharedPreferences("ai.dashlink.sdk", Context.MODE_PRIVATE)
+                .getString("api_key", null)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun logResolved(method: String, pending: PendingDynamicLink?) {
+        if (pending == null) {
+            BridgeLogger.info("$method finish: outcome=none match_type=none click_id=none")
+            return
+        }
+        BridgeLogger.info(
+            "$method finish: outcome=${pending.outcome} match_type=${pending.matchType} click_id=${pending.clickId}",
+        )
     }
 
     private fun storedLinkCall(promise: Promise, method: String) {

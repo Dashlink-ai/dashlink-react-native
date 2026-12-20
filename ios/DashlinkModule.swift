@@ -5,11 +5,18 @@ import React
 @objc(Dashlink)
 final class DashlinkModule: NSObject {
 
+    /// Hosts set through this bridge (the native SDK stores them lowercased).
+    private var bridgeHosts: [String] = []
+    /// Last key passed to configure() through this bridge, kept as given for key.present.
+    private var lastConfiguredKey: String?
+
     @objc static func requiresMainQueueSetup() -> Bool { true }
 
     @objc(configure:resolver:rejecter:)
     func configure(_ apiKey: String, resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
         DynamicLinks.configure(apiKey: apiKey)
+        lastConfiguredKey = apiKey
+        BridgeLogger.info("configure: key=\(BridgeLogger.maskAPIKey(apiKey))")
         resolve(nil)
     }
 
@@ -19,17 +26,23 @@ final class DashlinkModule: NSObject {
         resolve: RCTPromiseResolveBlock,
         reject: RCTPromiseRejectBlock
     ) {
-        DynamicLinks.shared.dynamicLinkHosts = Set(hosts.map { $0.lowercased() })
+        let list = hosts.compactMap { $0 as? String }
+        bridgeHosts = list
+        DynamicLinks.shared.dynamicLinkHosts = Set(list.map { $0.lowercased() })
+        BridgeLogger.info("hosts set: count=\(list.count) hosts=\(list.joined(separator: ","))")
         resolve(nil)
     }
 
     @objc(getDynamicLink:rejecter:)
     func getDynamicLink(resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        BridgeLogger.debug("getDynamicLink start")
         DynamicLinks.shared.performDeferredCheckIfNeeded { link, error in
             if let error {
+                BridgeLogger.error("getDynamicLink finish: error=\(error.localizedDescription)")
                 reject("resolve", error.localizedDescription, error)
                 return
             }
+            Self.logResolved("getDynamicLink", link)
             resolve(Self.map(link))
         }
     }
@@ -40,11 +53,14 @@ final class DashlinkModule: NSObject {
             reject("invalid_url", "url required", nil)
             return
         }
+        BridgeLogger.debug("handleUniversalLink start")
         DynamicLinks.shared.handleUniversalLink(url) { link, error in
             if let error {
+                BridgeLogger.error("handleUniversalLink finish: error=\(error.localizedDescription)")
                 reject("resolve", error.localizedDescription, error)
                 return
             }
+            Self.logResolved("handleUniversalLink", link)
             resolve(Self.map(link))
         }
     }
@@ -87,6 +103,50 @@ final class DashlinkModule: NSObject {
     @objc(isProbabilisticMatchingEnabled:rejecter:)
     func isProbabilisticMatchingEnabled(resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {
         resolve(false)
+    }
+
+    // MARK: - Phase 2 (G3) diagnostics
+    //
+    // Implemented in the bridge (IntegrationValidator.swift, BridgeLogger.swift) so it
+    // builds and runs against the published Dashlink iOS 1.1.0 pod, which does not ship
+    // the G3 API yet. validateIntegration never publishes analytics.
+
+    @objc(enableLogging:resolver:rejecter:)
+    func enableLogging(
+        _ level: String?,
+        resolve: RCTPromiseResolveBlock,
+        reject: RCTPromiseRejectBlock
+    ) {
+        BridgeLogger.level = BridgeLogger.Level(name: level)
+        resolve(nil)
+    }
+
+    @objc(validateIntegration:rejecter:)
+    func validateIntegration(resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+        let hosts = bridgeHosts.isEmpty ? Array(DynamicLinks.shared.dynamicLinkHosts) : bridgeHosts
+        RNIntegrationValidator().validate(rawAPIKey: configuredRawAPIKey(), hosts: hosts) { report in
+            resolve(report)
+        }
+    }
+
+    /// Raw configured key: the key passed to configure() in this process, else the key the
+    /// native SDK persisted (UserDefaults "ai.dashlink.sdk.apiKey"). Read raw so a stale
+    /// wrong-prefix value is reported by key.present.
+    private func configuredRawAPIKey() -> String? {
+        if let key = lastConfiguredKey, !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return key
+        }
+        return UserDefaults.standard.string(forKey: "ai.dashlink.sdk.apiKey")
+    }
+
+    private static func logResolved(_ method: String, _ link: PendingDynamicLink?) {
+        guard let link else {
+            BridgeLogger.info("\(method) finish: outcome=none match_type=none click_id=none")
+            return
+        }
+        BridgeLogger.info(
+            "\(method) finish: outcome=\(link.outcome ?? "none") match_type=\(link.matchType ?? "none") click_id=\(link.clickId ?? "none")"
+        )
     }
 
     private static func map(_ link: PendingDynamicLink?) -> [String: Any]? {
