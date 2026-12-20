@@ -224,3 +224,38 @@ test("existing methods still work when G4 is unavailable", async () => {
   resetNative({ configure: async () => null });
   await Dashlink.configure("dlk_sdk_abcd1234");
 });
+
+// Gate (a) B1: omitted/blank destinationUrl with templateId must stay omitted on both bridges so the
+// template's destination applies (spec v3.1 section 6 req 3(a), AC-G4-15).
+import { readFileSync } from "node:fs";
+const repoFile = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+
+test("B1: omitted or blank destinationUrl with templateId is forwarded to the bridges as blank", async () => {
+  for (const opts of [{ templateId: "TPL-0001" }, { destinationUrl: "", templateId: "TPL-0001" }, { destinationUrl: null, templateId: "TPL-0001" }]) {
+    let seen;
+    resetNative({ createLink: async (o) => { seen = o; return created; } });
+    await Dashlink.createLink(opts);
+    assert.equal(seen.destinationUrl, "");
+    assert.equal(seen.templateId, "TPL-0001");
+  }
+});
+
+test("B1 iOS bridge: omitted/blank destinationUrl becomes nil (URL?), mirror matches iOS PR #4 URL?", () => {
+  const swift = repoFile("ios/DashlinkCreateLinkBridge.swift");
+  assert.match(swift, /struct RNMirrorCreateLinkOptions \{\s*(\/\/\/[^\n]*\n)*\s*var destinationUrl: URL\?\n/);
+  assert.doesNotMatch(swift, /var destinationUrl: URL\n/);
+  const body = swift.slice(swift.indexOf("static func options(from dict"), swift.indexOf("static func looksLikeHTML"));
+  assert.match(body, /var url: URL\? = nil/);
+  assert.match(body, /if !destination\.isEmpty \{/);
+  assert.match(body, /destinationUrl: url,/);
+  // No placeholder destination is substituted anywhere in the iOS sources.
+  for (const f of ["ios/DashlinkCreateLinkBridge.swift", "ios/DashlinkModule.swift", "ios/DashlinkModule.m", "ios/DashlinkG4Thunk.m"]) {
+    assert.doesNotMatch(repoFile(f), /invalid\.invalid/, `${f} must not contain the invalid.invalid sentinel`);
+  }
+});
+
+test("B1 Android bridge: omitted/blank destinationUrl is passed as \"\" (Android PR #6 omits blank destination_url)", () => {
+  const kt = repoFile("android/src/main/java/ai/dashlink/rn/DashlinkCreateLinkBridge.kt");
+  assert.match(kt, /map\?\.stringOrNull\("destinationUrl"\) \?: "",/);
+  assert.doesNotMatch(kt, /invalid\.invalid/);
+});

@@ -27,8 +27,10 @@ private func callSwiftMethod(
 )
 
 /// Layout mirror of `Dashlink.CreateLinkOptions` (dashlink-ios PR #4). Field order and types must match.
+/// `destinationUrl` is `URL?` (dashlink-ios PR #4 optional destination): `nil` means omitted, so the
+/// native SDK leaves `destination_url` out of the request and the template's destination applies.
 struct RNMirrorCreateLinkOptions {
-    var destinationUrl: URL
+    var destinationUrl: URL?
     var templateId: String?
     var deepLinkValue: String?
     var params: [String: String]
@@ -116,8 +118,14 @@ enum DashlinkCreateLinkBridge {
     }
 
     static func options(from dict: [String: Any]) -> RNMirrorCreateLinkOptions? {
-        let destination = (dict["destinationUrl"] as? String) ?? ""
-        guard let url = URL(string: destination.isEmpty ? "https://invalid.invalid/" : destination) else { return nil }
+        // Omitted or blank destinationUrl stays nil (never a placeholder URL), so a template-only
+        // createLink uses the template's destination (spec v3.1 section 6 req 3(a), AC-G4-15).
+        let destination = ((dict["destinationUrl"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        var url: URL? = nil
+        if !destination.isEmpty {
+            guard let parsed = URL(string: destination) else { return nil }
+            url = parsed
+        }
         var params: [String: String] = [:]
         if let p = dict["params"] as? [String: Any] {
             for (k, v) in p { if let s = v as? String { params[k] = s } }
