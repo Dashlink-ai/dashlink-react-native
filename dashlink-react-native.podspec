@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name         = "dashlink-react-native"
-  s.version      = "1.0.4"
+  s.version      = "1.1.0"
   s.summary      = "React Native wrapper for the Dashlink iOS SDK."
   s.homepage     = "https://github.com/Dashlink-ai/dashlink-react-native"
   s.license      = { :type => "Apache-2.0" }

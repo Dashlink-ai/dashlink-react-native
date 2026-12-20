@@ -131,7 +131,7 @@ async function normalizeResult(p: Promise<RawLink>): Promise<PendingDynamicLink 
 }
 
 export const Dashlink = {
-  sdkVersion: "1.0.4" as const,
+  sdkVersion: "1.1.0" as const,
   configure(apiKey: string): Promise<void> {
     return requireNative().configure(apiKey);
   },

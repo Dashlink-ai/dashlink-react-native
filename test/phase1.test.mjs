@@ -43,7 +43,7 @@ test("existing 1.0.x API surface is unchanged", () => {
   for (const m of ["configure", "setDynamicLinkHosts", "getDynamicLink", "handleUniversalLink"]) {
     assert.equal(typeof Dashlink[m], "function", m);
   }
-  assert.equal(Dashlink.sdkVersion, "1.0.4");
+  assert.equal(Dashlink.sdkVersion, "1.1.0");
 });
 
 test("new 1.1.0 methods exist", () => {
