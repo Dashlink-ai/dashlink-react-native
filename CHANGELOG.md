@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 1.2.0
+
+- Phase 2 G4: in-app link creation with `Dashlink.createLink(options)` (resolves `{ url, backHalf, domain, reused }`) and `Dashlink.setApiBaseUrl(url)` (testing/staging only). Failures reject with a typed `DashlinkError` (`code`, `statusCode`, `serverCode`, `retryAfterSeconds`). Any HTTP 429, including a proxy HTML page without `Retry-After`, maps to `rate_limited` with the message "Rate limit exceeded. Try again later.". Both methods reject with `native_version_too_old` when the bridge or the native Dashlink SDK lacks the G4 API (AC-X-1). On iOS the bridge calls the Dashlink iOS 1.2.0 G4 API directly (the runtime symbol lookup and trampoline used while compiling against iOS 1.1.0 are removed).
+
+- G3 diagnostics: `enableLogging()` and `validateIntegration()` reject with `native_version_too_old` when the native bridge lacks G3 or the native Dashlink SDK is older than 1.1.0 (AC-X-1). `enableLogging()` previously succeeded on an older bridge.
+- Requires native Dashlink Android **1.2.0** (`compileOnly ai.dashlink:dashlink-android:1.2.0`) and Dashlink iOS **1.2.0** (podspec `Dashlink ~> 1.2.0`).
+
+
 ## 1.1.0
 
 - Phase 1 G1/G2 parity: `PendingDynamicLink` adds `deepLinkValue`, `params` (custom key/value data, default `{}`), `utmTerm`, `utmContent`, `utmId`, `isFirstOpen` and `matchConfidence`. Older native payloads are normalized to these defaults.
