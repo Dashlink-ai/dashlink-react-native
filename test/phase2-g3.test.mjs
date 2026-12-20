@@ -344,9 +344,23 @@ test("AC-G3-4: validateIntegration makes no resolve/analytics-producing native c
   assert.equal(calls.length, 10);
 });
 
-test("validateIntegration rejects cleanly on a bridge without G3", async () => {
+test("AC-X-1: validateIntegration on a bridge without G3 rejects with native_version_too_old", async () => {
   resetNative({});
-  await assert.rejects(Dashlink.validateIntegration(), (e) => e.code === "g3_not_supported");
+  await assert.rejects(
+    Dashlink.validateIntegration(),
+    (e) => e.code === "native_version_too_old"
+  );
+});
+
+test("AC-X-1: native rejection codes propagate unchanged; native_version_too_old is preserved", async () => {
+  resetNative({
+    validateIntegration: async () => {
+      const e = new Error("native Dashlink SDK too old");
+      e.code = "native_version_too_old";
+      throw e;
+    },
+  });
+  await assert.rejects(Dashlink.validateIntegration(), (e) => e.code === "native_version_too_old");
 });
 
 test("validateIntegration native rejection propagates", async () => {

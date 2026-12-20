@@ -463,10 +463,11 @@ export const Dashlink = {
       return Promise.reject(e);
     }
     if (typeof native.validateIntegration !== "function") {
+      // Older bridge without the G3 method: same code as the Phase 1 guard (AC-X-1).
       const error = new Error(
-        "Dashlink.validateIntegration() requires a @dashlink-ai/react-native build with Phase 2 G3 support. Update the package and rebuild the app."
+        "Dashlink.validateIntegration() is not available in this native bridge. Update @dashlink-ai/react-native and rebuild the app."
       ) as Error & { code: string };
-      error.code = "g3_not_supported";
+      error.code = NATIVE_VERSION_TOO_OLD;
       return Promise.reject(error);
     }
     log("info", "validateIntegration: start");

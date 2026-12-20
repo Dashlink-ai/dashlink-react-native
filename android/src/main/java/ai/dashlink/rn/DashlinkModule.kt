@@ -240,6 +240,10 @@ class DashlinkModule(private val ctx: ReactApplicationContext) :
                         putArray("checks", checks)
                     },
                 )
+            } catch (e: LinkageError) {
+                // Native SDK classes/methods missing at runtime (AC-X-1): same code as Phase 1.
+                BridgeLogger.error("validateIntegration: native SDK linkage error")
+                promise.rejectNativeTooOld("validateIntegration")
             } catch (e: Exception) {
                 BridgeLogger.error("validateIntegration: failed")
                 promise.reject("validate", e.message)
