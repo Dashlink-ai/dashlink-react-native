@@ -5,7 +5,7 @@ React Native wrapper around the native Dashlink SDKs:
 - Android: [dashlink-android](https://github.com/Dashlink-ai/dashlink-android)
 - iOS: [dashlink-ios](https://github.com/Dashlink-ai/dashlink-ios)
 
-Routing still requires an `autoVerify` intent-filter / `applinks:` host in the native project. This package does not replace association. It is not an MMP: no SKAdNetwork, no in-app events, no link creation.
+Routing still requires an `autoVerify` intent-filter / `applinks:` host in the native project. This package does not replace association. It is not an MMP: no SKAdNetwork, no fingerprinting, and no paid-install attribution.
 
 ```ts
 import { Linking } from "react-native";
@@ -73,6 +73,59 @@ Call `Dashlink.getDynamicLink()` once at startup, after `configure` and `setDyna
 - A failed resolve rejects the promise; it does not resolve to `null`. Wrap the call in `try/catch`. `null` means the resolve worked and found no link. On the first open with no Dashlink URL in the referrer or on the pasteboard, the native SDK also sends one `deferred_miss` report per install (no `click_id`, no device identifiers). On iOS a retryable failure (408, 429, 5xx or network) rejects and the next launch retries, up to 3 attempts or 72 hours.
 
 The result is a `PendingDynamicLink` with `appUrl`, `destinationUrl`, `fallbackUrl`, `clickId`, `isDeferred`, `matchType`, `outcome`, `utmSource`, `utmMedium`, `utmCampaign` and `shortUrl`. Matching is deterministic; there is no fingerprinting. Without the SDK, a fresh install opens the app home screen.
+
+## Creating links from your app (`createLink`)
+
+SDK `1.2.0` can create App Dynamic Links from inside your app via `POST /api/v1/sdk/create_link`.
+
+**Prerequisites:**
+- Enable **Allow SDK link creation** (`sdk_create_enabled`, off by default) on your `dlk_sdk_` key in **Settings → API Keys**.
+- Configure an allowed destination host (your organization website or allowed destination domains) and a Dynamic Link Template in **Settings → Dynamic Links**. The template chooses the short domain, store URLs, and platform behavior; requests cannot pick a domain directly.
+
+```ts
+import { Dashlink, DashlinkError, DashlinkErrorCodes } from "@dashlink-ai/react-native";
+
+try {
+  const created = await Dashlink.createLink({
+    destinationUrl: "https://example.com/product/42", // optional when a template provides a default
+    templateId: "tpl_abc123",                         // optional; uses the org default template
+    deepLinkValue: "product/42",
+    params: { sku: "42", ref: "share" },
+    utm: { source: "app_share", medium: "react_native", campaign: "referral" },
+    dedupeKey: "product-42-share",                    // optional 24 h dedupe
+  });
+  // created.url, created.backHalf, created.domain, created.reused
+} catch (err) {
+  if (err instanceof DashlinkError) {
+    switch (err.code) {
+      case DashlinkErrorCodes.quotaExceeded:
+        // HTTP 402: plan Dynamic Link quota exhausted (hard stop)
+        break;
+      case DashlinkErrorCodes.rateLimited:
+        // HTTP 429: Free 10/min & 100/day, Paid 30/min & 1,000/day (UTC)
+        // Check err.retryAfterSeconds
+        break;
+      case DashlinkErrorCodes.scopeMissing:
+        // HTTP 403: sdk_create_enabled is off on this key
+        break;
+      case DashlinkErrorCodes.sdkCreateDisabled:
+        // HTTP 403: org kill switch is off
+        break;
+      default:
+        // unauthorized, key_owner_invalid, invalid_destination, domain_not_allowed,
+        // allow_list_empty, template_not_found, back_half_taken, network,
+        // api_error (see err.serverCode, e.g. subscription_required), native_version_too_old
+        break;
+    }
+  }
+}
+```
+
+Each call attaches an `Idempotency-Key` header reused across up to 2 automatic retries (1 s, then 3 s) on network errors and 5xx responses. Links created via the SDK count toward the same plan Dynamic Link quota (HTTP `402 quota_exceeded` hard stop) and are subject to per-key rate limits (**Free:** 10/min & 100/day; **Paid:** 30/min & 1,000/day, UTC).
+
+## Diagnostics
+
+Enable opt-in logging (`await Dashlink.enableLogging("debug")`, `Dashlink.setLogHandler((level, line) => ...)`) and run `await Dashlink.validateIntegration()` in debug builds to verify your API key, hosts, native app association, and server key status without publishing analytics events.
 
 ## Migrating from Firebase Dynamic Links
 
